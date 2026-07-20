@@ -1285,7 +1285,7 @@ export default function MarsadCards() {
             <div className="flex flex-col items-center gap-3 min-w-0" style={{ maxWidth: 320 }}>
               {/* Header */}
               <div className="flex items-center gap-2 self-stretch justify-between">
-                <span className="text-[10px] font-mono text-white/25 tracking-wide">AR · عربي</span>
+                <span className="text-[10px] font-mono text-white/25 tracking-wide">AR · Arabic</span>
                 <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#C9A84C]/15 text-[#C9A84C] border border-[#C9A84C]/25">
                   1080 × 1350
                 </span>
@@ -1319,7 +1319,7 @@ export default function MarsadCards() {
                   rows={8}
                   dir="rtl"
                   className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white/75 leading-relaxed resize-none focus:outline-none focus:border-[#C9A84C]/50 font-['Cairo',sans-serif]"
-                  placeholder="سيتم توليد الكابشن تلقائياً…"
+                  placeholder="Caption will be auto-generated…"
                 />
               </div>
             </div>

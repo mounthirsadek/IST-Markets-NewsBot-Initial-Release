@@ -1134,7 +1134,7 @@ export default function HooksEditor() {
                             : 'bg-white/5 border-white/10 text-white/40'
                         }`}
                       >
-                        {lang === 'en' ? 'English' : 'العربية'}
+                        {lang === 'en' ? 'English' : 'Arabic'}
                       </button>
                     ))}
                   </div>

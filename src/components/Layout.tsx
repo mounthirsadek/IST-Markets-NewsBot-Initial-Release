@@ -17,7 +17,7 @@ const navItems = [
   { icon: PenTool,         label: 'Editor',           path: '/editor',  roles: ['editor', 'senior-editor', 'admin', 'super-admin'] },
   { icon: Zap,             label: 'Hooks',            path: '/hooks',   roles: ['editor', 'senior-editor', 'admin', 'super-admin'] },
   // Marsad Al Souq card generator — only visible when Marsad brand is active
-  { icon: LayoutTemplate,  label: 'البطاقات',         path: '/cards',   roles: ['editor', 'senior-editor', 'admin', 'super-admin'], brandId: 'marsad-alsouq' },
+  { icon: LayoutTemplate,  label: 'Cards',            labelAr: 'البطاقات', path: '/cards', roles: ['editor', 'senior-editor', 'admin', 'super-admin'], brandId: 'marsad-alsouq' },
   { icon: TrendingUp,      label: 'Trending',         path: '/trending' },
   { icon: Archive,         label: 'Archive',          path: '/archive' },
   { icon: Palette,         label: 'Brand Settings',   path: '/brand',   roles: ['admin', 'super-admin'] },
@@ -163,7 +163,10 @@ export default function Layout() {
                 style={isActive ? { backgroundColor: accent } : undefined}
               >
                 <item.icon size={20} />
-                <span>{item.label}</span>
+                <span className="flex flex-col leading-tight">
+                  <span>{item.label}</span>
+                  {(item as any).labelAr && <span className="text-[9px] opacity-40 font-normal">{(item as any).labelAr}</span>}
+                </span>
               </Link>
             );
           })}
