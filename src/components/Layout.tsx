@@ -5,6 +5,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useAuthStore } from '../store';
 import { useBrandStore } from '../context/BrandContext';
+import { useLang } from '../context/LanguageContext';
 import { BRANDS } from '../data/brands';
 
 function cn(...inputs: ClassValue[]) {
@@ -35,6 +36,7 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
 
+  const { t, lang, setLang, isRTL } = useLang();
   const accent = activeBrand.accentColor;
 
   const handleLogout = () => {
@@ -48,7 +50,7 @@ export default function Layout() {
   );
 
   return (
-    <div className="flex h-screen bg-[#0a0a0a] text-white overflow-hidden">
+    <div className="flex h-screen bg-[#0a0a0a] text-white overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
 
       {/* ── Mobile Top Bar ───────────────────────────────────── */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-50 h-14 bg-[#0a0a0a] border-b border-white/10 flex items-center px-4 justify-between shrink-0">
@@ -163,10 +165,7 @@ export default function Layout() {
                 style={isActive ? { backgroundColor: accent } : undefined}
               >
                 <item.icon size={20} />
-                <span className="flex flex-col leading-tight">
-                  <span>{item.label}</span>
-                  {(item as any).labelAr && <span className="text-[9px] opacity-40 font-normal">{(item as any).labelAr}</span>}
-                </span>
+                <span>{t(item.label)}</span>
               </Link>
             );
           })}
@@ -185,12 +184,30 @@ export default function Layout() {
               <p className="text-[10px] text-white/40 truncate">{user?.email || user?.username}</p>
             </div>
           </div>
+          {/* Language switcher */}
+          <div className="flex gap-1 mb-1 px-1">
+            {(['en', 'ar'] as const).map(l => (
+              <button
+                key={l}
+                onClick={() => setLang(l)}
+                className={cn(
+                  'flex-1 py-1.5 rounded-lg text-xs font-bold transition-all border',
+                  lang === l
+                    ? 'border-white/20 text-white bg-white/10'
+                    : 'border-transparent text-white/30 hover:text-white/60'
+                )}
+              >
+                {l === 'en' ? 'EN' : 'AR'}
+              </button>
+            ))}
+          </div>
+
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-3 px-4 py-3 text-white/60 hover:text-red-400 hover:bg-red-400/5 rounded-lg transition-all"
           >
             <LogOut size={20} />
-            <span>Logout</span>
+            <span>{t('Logout')}</span>
           </button>
         </div>
       </aside>

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
 import { useAuthStore } from '../store';
 import { fetchWithAuth } from '../lib/api';
+import { useLang } from '../context/LanguageContext';
 
 interface DashboardMetrics {
   totalNews: number;
@@ -31,6 +32,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   const { role } = useAuthStore();
+  const { t } = useLang();
 
   const [health, setHealth] = useState<{ [key: string]: 'online' | 'offline' | 'checking' }>({
     fmp: 'checking',
@@ -82,8 +84,8 @@ export default function Dashboard() {
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
         <div>
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">Dashboard</h2>
-          <p className="text-white/40 uppercase tracking-widest text-xs mt-1">System Overview & Analytics</p>
+          <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">{t('Dashboard')}</h2>
+          <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('System Overview & Analytics')}</p>
         </div>
         <div className="sm:text-right">
           <p className="text-xl md:text-2xl font-mono text-[#f27d26]">{new Date().toLocaleDateString()}</p>
@@ -114,7 +116,7 @@ export default function Dashboard() {
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
               <stat.icon size={80} />
             </div>
-            <p className="text-white/40 text-xs uppercase tracking-widest mb-2">{stat.label}</p>
+            <p className="text-white/40 text-xs uppercase tracking-widest mb-2">{t(stat.label)}</p>
             <h3 className={cn("text-4xl font-bold tracking-tighter", stat.color)}>{stat.value.toLocaleString()}</h3>
           </motion.div>
         ))}
@@ -126,7 +128,7 @@ export default function Dashboard() {
         <div className="glass p-8 rounded-2xl border-white/5 space-y-6">
           <h3 className="text-xl font-bold tracking-tight flex items-center gap-2">
             <TrendingUp size={20} className="text-[#f27d26]" />
-            Content by Theme
+            {t('Content by Theme')}
           </h3>
           <div className="h-64 min-w-0">
             <ResponsiveContainer width="100%" height="100%">
@@ -148,7 +150,7 @@ export default function Dashboard() {
         <div className="glass p-8 rounded-2xl border-white/5 space-y-6">
           <h3 className="text-xl font-bold tracking-tight flex items-center gap-2">
             <TrendingUp size={20} className="text-blue-400" />
-            Format Distribution
+            {t('Format Distribution')}
           </h3>
           <div className="h-64 min-w-0 flex items-center">
             <ResponsiveContainer width="100%" height="100%">
@@ -190,10 +192,10 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-bold tracking-tight flex items-center gap-2">
               <Clock size={20} className="text-[#f27d26]" />
-              System Activity
+              {t('System Activity')}
             </h3>
             <Link to="/logs" className="text-xs uppercase tracking-widest text-white/40 hover:text-white transition-colors">
-              View Audit Trail
+              {t('View Audit Trail')}
             </Link>
           </div>
 
@@ -221,10 +223,10 @@ export default function Dashboard() {
 
         {/* Safety Metrics */}
         <div className="space-y-6">
-          <h3 className="text-xl font-bold tracking-tight">Safety & Quality</h3>
+          <h3 className="text-xl font-bold tracking-tight">{t('Safety & Quality')}</h3>
           <div className="glass p-8 rounded-2xl border-white/5 space-y-6">
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-widest text-white/40">Rejection Rate</span>
+              <span className="text-xs uppercase tracking-widest text-white/40">{t('Rejection Rate')}</span>
               <span className="text-xl font-bold text-red-400">{(metrics?.rejectionRate || 0).toFixed(1)}%</span>
             </div>
             <div className="w-full bg-white/5 rounded-full h-2">
@@ -236,7 +238,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-3 p-4 bg-red-400/5 rounded-xl border border-red-400/10">
               <AlertCircle size={16} className="text-red-400 shrink-0" />
               <p className="text-[10px] text-red-400/60 leading-relaxed">
-                Rejection rate is within normal parameters. Most rejections are due to political keywords.
+                {t('Rejection rate is within normal parameters. Most rejections are due to political keywords.')}
               </p>
             </div>
           </div>

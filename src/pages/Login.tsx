@@ -3,10 +3,12 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Smartphone, AlertCircle, RefreshCw, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { useAuthStore } from '../store';
+import { useLang } from '../context/LanguageContext';
 
 export default function Login() {
   const navigate = useNavigate();
   const { setUser } = useAuthStore();
+  const { t } = useLang();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -105,19 +107,19 @@ export default function Login() {
               <Shield className="text-[#f27d26]" size={32} />
             </div>
             <h1 className="text-4xl font-bold tracking-tighter mb-2 text-[#f27d26]">IST MARKETS</h1>
-            <p className="text-white/60 mb-8 uppercase tracking-widest text-xs">News Automation Platform</p>
+            <p className="text-white/60 mb-8 uppercase tracking-widest text-xs">{t('News Automation Platform')}</p>
 
             <form onSubmit={handleLogin} className="space-y-4 text-left">
               {/* Username */}
               <div>
-                <label className="text-xs text-white/50 uppercase tracking-widest mb-1 block">Username or Email</label>
+                <label className="text-xs text-white/50 uppercase tracking-widest mb-1 block">{t('Username or Email')}</label>
                 <div className="relative">
                   <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
                   <input
                     type="text"
                     value={username}
                     onChange={e => setUsername(e.target.value)}
-                    placeholder="Enter username or email"
+                    placeholder={t('Enter username or email')}
                     autoComplete="username"
                     className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-sm text-white placeholder-white/20 focus:outline-none focus:border-[#f27d26] transition-colors"
                     disabled={loading}
@@ -127,14 +129,14 @@ export default function Login() {
 
               {/* Password */}
               <div>
-                <label className="text-xs text-white/50 uppercase tracking-widest mb-1 block">Password</label>
+                <label className="text-xs text-white/50 uppercase tracking-widest mb-1 block">{t('Password')}</label>
                 <div className="relative">
                   <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    placeholder="Enter password"
+                    placeholder={t('Enter password')}
                     autoComplete="current-password"
                     className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-10 py-3 text-sm text-white placeholder-white/20 focus:outline-none focus:border-[#f27d26] transition-colors"
                     disabled={loading}
@@ -163,13 +165,13 @@ export default function Login() {
                 disabled={loading || !username.trim() || !password}
                 className="w-full flex items-center justify-center gap-2 bg-[#f27d26] text-black font-bold py-4 rounded-xl hover:bg-[#f27d26]/90 transition-all active:scale-[0.98] disabled:opacity-50 mt-2"
               >
-                {loading ? <RefreshCw size={18} className="animate-spin" /> : 'Sign In'}
+                {loading ? <RefreshCw size={18} className="animate-spin" /> : t('Sign In')}
               </button>
             </form>
 
             <div className="mt-10 pt-6 border-t border-white/10">
               <p className="text-[10px] text-white/20 uppercase tracking-widest">
-                Authorized Personnel Only
+                {t('Authorized Personnel Only')}
               </p>
             </div>
           </motion.div>
@@ -185,8 +187,8 @@ export default function Login() {
               <Smartphone size={32} />
             </div>
             <div className="space-y-2">
-              <h3 className="text-2xl font-bold tracking-tight">Two-Factor Auth</h3>
-              <p className="text-sm text-white/40">Enter the 6-digit code from your authenticator app</p>
+              <h3 className="text-2xl font-bold tracking-tight">{t('Two-Factor Auth')}</h3>
+              <p className="text-sm text-white/40">{t('Enter the 6-digit code from your authenticator app')}</p>
             </div>
 
             <form onSubmit={handleVerify2FA} className="space-y-4">
@@ -210,14 +212,14 @@ export default function Login() {
                 disabled={loading || twoFAToken.length !== 6}
                 className="w-full py-4 bg-[#f27d26] text-black font-bold rounded-xl hover:scale-105 transition-all disabled:opacity-50"
               >
-                {loading ? <RefreshCw size={18} className="animate-spin mx-auto" /> : 'Verify & Sign In'}
+                {loading ? <RefreshCw size={18} className="animate-spin mx-auto" /> : t('Verify & Sign In')}
               </button>
               <button
                 type="button"
                 onClick={() => { setShow2FA(false); setTwoFAToken(''); setError(''); }}
                 className="text-xs uppercase tracking-widest text-white/40 hover:text-white transition-colors"
               >
-                Back to Login
+                {t('Back to Login')}
               </button>
             </form>
           </motion.div>

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { Link } from 'react-router-dom';
+import { useLang } from '../context/LanguageContext';
 
 interface Story {
   id: string;
@@ -317,6 +318,7 @@ function StoryCard({ story }: { story: Story }) {
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function Archive() {
+  const { t } = useLang();
   const [stories, setStories] = useState<Story[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -410,14 +412,14 @@ export default function Archive() {
       <header className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h2 className="text-4xl font-bold tracking-tighter">Archive</h2>
-            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">All designed posts — full captions &amp; details</p>
+            <h2 className="text-4xl font-bold tracking-tighter">{t('Archive')}</h2>
+            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('All designed posts — full captions & details')}</p>
           </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={16} />
             <input
               type="text"
-              placeholder="Search headlines or captions…"
+              placeholder={t('Search headlines or captions…')}
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               className="bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-[#f27d26] transition-colors w-full sm:w-72"
@@ -428,10 +430,10 @@ export default function Archive() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
           {[
-            { label: 'Total',     value: total,     color: 'text-white' },
-            { label: 'Published', value: published, color: 'text-emerald-400' },
-            { label: 'Scheduled', value: scheduled, color: 'text-blue-400' },
-            { label: 'Drafts',    value: drafts,    color: 'text-[#f27d26]' },
+            { label: t('Total'),     value: total,     color: 'text-white' },
+            { label: t('Published'), value: published, color: 'text-emerald-400' },
+            { label: t('Scheduled'), value: scheduled, color: 'text-blue-400' },
+            { label: t('Drafts'),    value: drafts,    color: 'text-[#f27d26]' },
           ].map(s => (
             <div key={s.label} className="glass rounded-xl border-white/5 p-4 text-center">
               <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
@@ -444,24 +446,24 @@ export default function Archive() {
         <div className="flex flex-wrap items-center gap-3 p-4 glass rounded-xl border-white/5">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-white/30">
             <Filter size={13} />
-            Filter:
+            {t('Filter:')}
           </div>
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value as any)}
             className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-[#f27d26] transition-colors"
           >
-            <option value="all">All Status</option>
-            <option value="published">Published</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="draft">Draft</option>
+            <option value="all">{t('All Status')}</option>
+            <option value="published">{t('Published')}</option>
+            <option value="scheduled">{t('Scheduled')}</option>
+            <option value="draft">{t('Draft')}</option>
           </select>
           <select
             value={formatFilter}
             onChange={e => setFormatFilter(e.target.value)}
             className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-[#f27d26] transition-colors"
           >
-            <option value="all">All Formats</option>
+            <option value="all">{t('All Formats')}</option>
             {formats.map(f => <option key={f} value={f}>{FORMAT_LABELS[f] || f}</option>)}
           </select>
           {(statusFilter !== 'all' || formatFilter !== 'all' || searchTerm) && (
@@ -469,7 +471,7 @@ export default function Archive() {
               onClick={() => { setStatusFilter('all'); setFormatFilter('all'); setSearchTerm(''); }}
               className="text-[10px] text-white/30 hover:text-white/60 uppercase tracking-widest transition-colors"
             >
-              Clear
+              {t('Clear')}
             </button>
           )}
           <span className="ml-auto text-[10px] text-white/20">{filtered.length} of {total}</span>
@@ -484,7 +486,7 @@ export default function Archive() {
       ) : filtered.length === 0 ? (
         <div className="h-48 flex flex-col items-center justify-center text-white/20 gap-3">
           <ArchiveIcon size={40} />
-          <p className="text-sm uppercase tracking-widest">No stories found</p>
+          <p className="text-sm uppercase tracking-widest">{t('No stories found')}</p>
         </div>
       ) : (
         <div className="space-y-4">

@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Shield, ShieldCheck, ShieldAlert, Lock, Smartphone, CheckCircle2, AlertCircle, Copy, RefreshCw } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
+import { useLang } from '../context/LanguageContext';
 
 export default function TwoFactorSetup() {
+  const { t } = useLang();
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [secret, setSecret] = useState('');
   const [token, setToken] = useState('');
@@ -57,8 +59,8 @@ export default function TwoFactorSetup() {
   return (
     <div className="p-8 max-w-2xl mx-auto space-y-8">
       <header>
-        <h2 className="text-4xl font-bold tracking-tighter">Security Center</h2>
-        <p className="text-white/40 uppercase tracking-widest text-xs mt-1">Two-Factor Authentication (2FA)</p>
+        <h2 className="text-4xl font-bold tracking-tighter">{t('Security Center')}</h2>
+        <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('Two-Factor Authentication (2FA)')}</p>
       </header>
 
       <div className="glass p-8 rounded-2xl border-white/5 space-y-8">
@@ -68,9 +70,9 @@ export default function TwoFactorSetup() {
               <Shield size={40} />
             </div>
             <div className="space-y-2">
-              <h3 className="text-2xl font-bold tracking-tight">Enhance Your Security</h3>
+              <h3 className="text-2xl font-bold tracking-tight">{t('Enhance Your Security')}</h3>
               <p className="text-sm text-white/40 leading-relaxed max-w-md mx-auto">
-                Add an extra layer of protection to your account. 2FA is mandatory for Admin and Super Admin roles.
+                {t('Add an extra layer of protection to your account. 2FA is mandatory for Admin and Super Admin roles.')}
               </p>
             </div>
             <button 
@@ -78,7 +80,7 @@ export default function TwoFactorSetup() {
               disabled={loading}
               className="px-8 py-3 bg-[#f27d26] text-black font-bold rounded-xl hover:scale-105 transition-all disabled:opacity-50"
             >
-              {loading ? <RefreshCw className="animate-spin" /> : 'Setup 2FA Now'}
+              {loading ? <RefreshCw className="animate-spin" /> : t('Setup 2FA Now')}
             </button>
           </div>
         )}
@@ -88,9 +90,9 @@ export default function TwoFactorSetup() {
             <div className="flex items-start gap-4">
               <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-xs font-bold shrink-0">1</div>
               <div className="space-y-4">
-                <h4 className="font-bold">Scan QR Code</h4>
+                <h4 className="font-bold">{t('Scan QR Code')}</h4>
                 <p className="text-xs text-white/40 leading-relaxed">
-                  Open your authenticator app (Google Authenticator, Authy, etc.) and scan the QR code below.
+                  {t('Open your authenticator app (Google Authenticator, Authy, etc.) and scan the QR code below.')}
                 </p>
                 <div className="bg-white p-4 rounded-xl inline-block">
                   <img src={qrCodeUrl} alt="QR Code" className="w-48 h-48" />
@@ -101,7 +103,7 @@ export default function TwoFactorSetup() {
             <div className="flex items-start gap-4">
               <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-xs font-bold shrink-0">2</div>
               <div className="space-y-4 w-full">
-                <h4 className="font-bold">Manual Entry (Optional)</h4>
+                <h4 className="font-bold">{t('Manual Entry (Optional)')}</h4>
                 <div className="flex items-center gap-2 p-3 bg-white/5 rounded-lg border border-white/10 font-mono text-sm">
                   <span className="flex-1 opacity-60">{secret}</span>
                   <button 
@@ -119,7 +121,7 @@ export default function TwoFactorSetup() {
                 onClick={() => setStep('verify')}
                 className="px-8 py-2 bg-white text-black font-bold rounded-lg hover:scale-105 transition-all"
               >
-                Continue to Verification
+                {t('Continue to Verification')}
               </button>
             </div>
           </div>
@@ -131,8 +133,8 @@ export default function TwoFactorSetup() {
               <Smartphone size={32} />
             </div>
             <div className="space-y-2">
-              <h3 className="text-2xl font-bold tracking-tight">Verify Code</h3>
-              <p className="text-sm text-white/40">Enter the 6-digit code from your app</p>
+              <h3 className="text-2xl font-bold tracking-tight">{t('Verify Code')}</h3>
+              <p className="text-sm text-white/40">{t('Enter the 6-digit code from your app')}</p>
             </div>
 
             <div className="max-w-xs mx-auto space-y-4">
@@ -155,13 +157,13 @@ export default function TwoFactorSetup() {
                 disabled={loading || token.length !== 6}
                 className="w-full py-4 bg-[#f27d26] text-black font-bold rounded-xl hover:scale-105 transition-all disabled:opacity-50"
               >
-                {loading ? <RefreshCw className="animate-spin mx-auto" /> : 'Verify & Enable'}
+                {loading ? <RefreshCw className="animate-spin mx-auto" /> : t('Verify & Enable')}
               </button>
               <button 
                 onClick={() => setStep('setup')}
                 className="text-xs uppercase tracking-widest text-white/40 hover:text-white transition-colors"
               >
-                Back to QR Code
+                {t('Back to QR Code')}
               </button>
             </div>
           </div>
@@ -173,16 +175,16 @@ export default function TwoFactorSetup() {
               <CheckCircle2 size={40} />
             </div>
             <div className="space-y-2">
-              <h3 className="text-2xl font-bold tracking-tight">2FA Enabled Successfully</h3>
+              <h3 className="text-2xl font-bold tracking-tight">{t('2FA Enabled Successfully')}</h3>
               <p className="text-sm text-white/40 leading-relaxed max-w-md mx-auto">
-                Your account is now protected with two-factor authentication. You will be prompted for a code on your next login.
+                {t('Your account is now protected with two-factor authentication. You will be prompted for a code on your next login.')}
               </p>
             </div>
             <button 
               onClick={() => window.location.href = '/admin'}
               className="px-8 py-3 bg-white text-black font-bold rounded-xl hover:scale-105 transition-all"
             >
-              Return to Admin
+              {t('Return to Admin')}
             </button>
           </div>
         )}

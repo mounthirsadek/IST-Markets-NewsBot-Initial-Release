@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { Save, ChevronLeft, Loader2, Globe, Hash, Link as LinkIcon, ShieldAlert, Instagram, Eye, EyeOff, Lock, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../store';
 import { fetchWithAuth } from '../lib/api';
+import { useLang } from '../context/LanguageContext';
 
 interface CompanySettings {
   enDisclaimer: string;
@@ -20,6 +21,7 @@ interface CompanySettings {
 export default function CompanySettings() {
   const navigate = useNavigate();
   const { role } = useAuthStore();
+  const { t } = useLang();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showToken, setShowToken] = useState(false);
@@ -82,8 +84,8 @@ export default function CompanySettings() {
             <ChevronLeft size={24} />
           </button>
           <div>
-            <h2 className="text-4xl font-bold tracking-tighter">Company Settings</h2>
-            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">Links, Disclaimers & API Keys</p>
+            <h2 className="text-4xl font-bold tracking-tighter">{t('Company Settings')}</h2>
+            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('Links, Disclaimers & API Keys')}</p>
           </div>
         </div>
 
@@ -93,7 +95,7 @@ export default function CompanySettings() {
           className="btn-primary flex items-center gap-2"
         >
           {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-          Save Settings
+          {t('Save Settings')}
         </button>
       </header>
 
@@ -102,12 +104,12 @@ export default function CompanySettings() {
         <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
           <div className="flex items-center gap-2 text-[#f27d26]">
             <LinkIcon size={20} />
-            <h3 className="font-bold uppercase tracking-widest text-sm">Company Links</h3>
+            <h3 className="font-bold uppercase tracking-widest text-sm">{t('Company Links')}</h3>
           </div>
           
           <div className="space-y-4">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">Website URL</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Website URL')}</label>
               <input 
                 value={settings.websiteUrl}
                 onChange={(e) => setSettings({ ...settings, websiteUrl: e.target.value })}
@@ -115,7 +117,7 @@ export default function CompanySettings() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">Telegram Channel</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Telegram Channel')}</label>
               <input 
                 value={settings.telegramUrl}
                 onChange={(e) => setSettings({ ...settings, telegramUrl: e.target.value })}
@@ -123,7 +125,7 @@ export default function CompanySettings() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">WhatsApp Support</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('WhatsApp Support')}</label>
               <input 
                 value={settings.whatsappUrl}
                 onChange={(e) => setSettings({ ...settings, whatsappUrl: e.target.value })}
@@ -137,12 +139,12 @@ export default function CompanySettings() {
         <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
           <div className="flex items-center gap-2 text-[#f27d26]">
             <Instagram size={20} />
-            <h3 className="font-bold uppercase tracking-widest text-sm">Instagram Publishing</h3>
+            <h3 className="font-bold uppercase tracking-widest text-sm">{t('Instagram Publishing')}</h3>
           </div>
           
           <div className="space-y-4">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">English Account ID</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('English Account ID')}</label>
               <input 
                 value={settings.enInstagramId}
                 onChange={(e) => setSettings({ ...settings, enInstagramId: e.target.value })}
@@ -150,7 +152,7 @@ export default function CompanySettings() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">Arabic Account ID</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Arabic Account ID')}</label>
               <input 
                 value={settings.arInstagramId}
                 onChange={(e) => setSettings({ ...settings, arInstagramId: e.target.value })}
@@ -158,7 +160,7 @@ export default function CompanySettings() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">Meta Access Token</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Meta Access Token')}</label>
               <div className="relative">
                 <input 
                   type={showToken ? "text" : "password"}
@@ -179,7 +181,7 @@ export default function CompanySettings() {
               {!isSuperAdmin && (
                 <p className="text-[10px] text-red-400/60 flex items-center gap-1 mt-1">
                   <Lock size={10} />
-                  Only Super Admins can modify API keys
+                  {t('Only Super Admins can modify API keys')}
                 </p>
               )}
             </div>
@@ -190,7 +192,7 @@ export default function CompanySettings() {
         <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
           <div className="flex items-center gap-2 text-[#f27d26]">
             <Hash size={20} />
-            <h3 className="font-bold uppercase tracking-widest text-sm">Fixed Hashtags</h3>
+            <h3 className="font-bold uppercase tracking-widest text-sm">{t('Fixed Hashtags')}</h3>
           </div>
           
           <div className="space-y-4">
@@ -201,7 +203,7 @@ export default function CompanySettings() {
               className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-[#f27d26] resize-none"
               placeholder="Comma separated tags..."
             />
-            <p className="text-[10px] text-white/40">These tags will be appended to every post automatically.</p>
+            <p className="text-[10px] text-white/40">{t('These tags will be appended to every post automatically.')}</p>
           </div>
         </section>
 
@@ -209,12 +211,12 @@ export default function CompanySettings() {
         <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
           <div className="flex items-center gap-2 text-[#f27d26]">
             <ShieldAlert size={20} />
-            <h3 className="font-bold uppercase tracking-widest text-sm">Risk Disclaimers</h3>
+            <h3 className="font-bold uppercase tracking-widest text-sm">{t('Risk Disclaimers')}</h3>
           </div>
           
           <div className="space-y-4">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">English Disclaimer</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('English Disclaimer')}</label>
               <textarea 
                 value={settings.enDisclaimer}
                 onChange={(e) => setSettings({ ...settings, enDisclaimer: e.target.value })}
@@ -223,7 +225,7 @@ export default function CompanySettings() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-white/40">Arabic Disclaimer</label>
+              <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Arabic Disclaimer')}</label>
               <textarea 
                 value={settings.arDisclaimer}
                 onChange={(e) => setSettings({ ...settings, arDisclaimer: e.target.value })}

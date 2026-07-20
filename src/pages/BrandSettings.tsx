@@ -3,6 +3,7 @@ import { Palette, Save, Upload, Layout, Type, Info, CheckCircle2, Loader2 } from
 import { fetchWithAuth } from '../lib/api';
 import { motion } from 'framer-motion';
 import { useBrandStore } from '../context/BrandContext';
+import { useLang } from '../context/LanguageContext';
 
 interface BrandSettings {
   logoUrl: string;
@@ -32,6 +33,7 @@ const buildDefaults = (accentColor: string, fixedTagline: string, footerDisclaim
 
 export default function BrandSettingsPage() {
   const { activeBrand } = useBrandStore();
+  const { t } = useLang();
   const [settings, setSettings] = useState<BrandSettings>(
     buildDefaults(activeBrand.accentColor, activeBrand.defaults.fixedTagline, activeBrand.defaults.footerDisclaimer, activeBrand.defaults.backgroundStyle)
   );
@@ -171,7 +173,7 @@ export default function BrandSettingsPage() {
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-8">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-4xl font-bold tracking-tighter">Brand Identity</h2>
+          <h2 className="text-4xl font-bold tracking-tighter">{t('Brand Identity')}</h2>
           <p className="text-white/40 uppercase tracking-widest text-xs mt-1">
             {activeBrand.nameAr ?? activeBrand.name}
           </p>
@@ -183,7 +185,7 @@ export default function BrandSettingsPage() {
           style={{ backgroundColor: accent }}
         >
           {saving ? <Loader2 className="animate-spin" size={18} /> : (success ? <CheckCircle2 size={18} /> : <Save size={18} />)}
-          {saving ? 'Saving...' : (success ? 'Saved!' : 'Save Identity')}
+          {saving ? t('Saving...') : (success ? t('Saved!') : t('Save Identity'))}
         </button>
       </header>
 
@@ -194,12 +196,12 @@ export default function BrandSettingsPage() {
           <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
             <div className="flex items-center gap-3" style={{ color: accent }}>
               <Upload size={20} />
-              <h3 className="font-bold uppercase tracking-widest text-sm">Logo & Assets</h3>
+              <h3 className="font-bold uppercase tracking-widest text-sm">{t('Logo & Assets')}</h3>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest text-white/40">Brand Logo</label>
+                <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Brand Logo')}</label>
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 bg-white/5 rounded-lg border border-white/10 flex items-center justify-center overflow-hidden">
                     {settings.logoUrl ? (
@@ -209,14 +211,14 @@ export default function BrandSettingsPage() {
                     )}
                   </div>
                   <label className="cursor-pointer px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-xs font-bold transition-all border border-white/10">
-                    Upload New
+                    {t('Upload New')}
                     <input type="file" className="hidden" onChange={handleLogoUpload} accept="image/*" />
                   </label>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest text-white/40">Logo Position</label>
+                <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Logo Position')}</label>
                 <select
                   value={settings.logoPosition}
                   onChange={(e) => setSettings({...settings, logoPosition: e.target.value as any})}
@@ -233,7 +235,7 @@ export default function BrandSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest text-white/40">Logo Size (px)</label>
+                <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Logo Size (px)')}</label>
                 <input
                   type="number"
                   value={settings.logoSize}
@@ -243,7 +245,7 @@ export default function BrandSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest text-white/40">Accent Color</label>
+                <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Accent Color')}</label>
                 <div className="flex gap-2">
                   <input
                     type="color"
@@ -266,7 +268,7 @@ export default function BrandSettingsPage() {
           <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
             <div className="flex items-center gap-3" style={{ color: accent }}>
               <Type size={20} />
-              <h3 className="font-bold uppercase tracking-widest text-sm">Typography & Copy</h3>
+              <h3 className="font-bold uppercase tracking-widest text-sm">{t('Typography & Copy')}</h3>
             </div>
 
             <div className="space-y-4">
@@ -315,7 +317,7 @@ export default function BrandSettingsPage() {
           <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
             <div className="flex items-center gap-3" style={{ color: accent }}>
               <Layout size={20} />
-              <h3 className="font-bold uppercase tracking-widest text-sm">Canvas Layout</h3>
+              <h3 className="font-bold uppercase tracking-widest text-sm">{t('Canvas Layout')}</h3>
             </div>
 
             <div className="space-y-3">
@@ -336,7 +338,7 @@ export default function BrandSettingsPage() {
                     className="cursor-pointer px-4 py-2 rounded-lg text-xs font-bold transition-all border"
                     style={{ backgroundColor: accent + '22', borderColor: accent + '44', color: accent }}
                   >
-                    Upload Template Image
+                    {t('Upload Template Image')}
                     <input type="file" className="hidden" onChange={handleBackgroundUpload} accept="image/*" />
                   </label>
                   {settings.backgroundImageUrl && (
@@ -344,7 +346,7 @@ export default function BrandSettingsPage() {
                       onClick={() => setSettings({...settings, backgroundImageUrl: ''})}
                       className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-lg text-xs font-bold text-red-400 transition-all"
                     >
-                      Remove Image
+                      {t('Remove Image')}
                     </button>
                   )}
                 </div>
@@ -367,7 +369,7 @@ export default function BrandSettingsPage() {
         {/* Preview Panel */}
         <div className="lg:col-span-5 space-y-6">
           <div className="sticky top-8 space-y-6">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Live Preview</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Live Preview')}</h3>
 
             <div
               className="aspect-square w-full rounded-2xl overflow-hidden relative shadow-2xl border border-white/10"

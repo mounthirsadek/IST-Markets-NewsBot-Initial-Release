@@ -9,6 +9,7 @@ import {
 import { fetchWithAuth } from '../lib/api';
 import { generateSocialCaption, publishToInstagram, SocialPackage } from '../services/geminiService';
 import { useBrandStore } from '../context/BrandContext';
+import { useLang } from '../context/LanguageContext';
 
 interface CompanySettings {
   enDisclaimer: string;
@@ -26,6 +27,7 @@ export default function Publish() {
   const { storyId } = useParams();
   const navigate = useNavigate();
   const { activeBrand } = useBrandStore();
+  const { t } = useLang();
 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -238,8 +240,8 @@ ${links}
             <ChevronLeft size={24} />
           </button>
           <div>
-            <h2 className="text-2xl md:text-4xl font-bold tracking-tighter">Final Review & Publish</h2>
-            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">Social Packaging & Distribution</p>
+            <h2 className="text-2xl md:text-4xl font-bold tracking-tighter">{t('Final Review & Publish')}</h2>
+            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('Social Packaging & Distribution')}</p>
           </div>
         </div>
 
@@ -259,7 +261,7 @@ ${links}
             className="btn-primary flex items-center gap-2 disabled:opacity-50"
           >
             {publishing ? <Loader2 className="animate-spin" size={18} /> : (scheduledAt ? <Calendar size={18} /> : <Send size={18} />)}
-            {scheduledAt ? 'Schedule Later' : 'Publish Now'}
+            {scheduledAt ? t('Schedule Later') : t('Publish Now')}
           </button>
         </div>
       </header>
@@ -270,13 +272,13 @@ ${links}
           {!socialPackage && !generating && (
             <div className="glass p-12 rounded-2xl text-center border-dashed border-white/10">
               <Sparkles className="mx-auto mb-4 text-white/20" size={48} />
-              <p className="text-white/40 uppercase tracking-widest text-sm mb-6">Social captions not generated</p>
+              <p className="text-white/40 uppercase tracking-widest text-sm mb-6">{t('Social captions not generated')}</p>
               <button
                 onClick={handleGenerateCaptions}
                 className="btn-primary inline-flex items-center gap-2"
               >
                 <RefreshCw size={18} />
-                Generate Social Package
+                {t('Generate Social Package')}
               </button>
             </div>
           )}
@@ -284,7 +286,7 @@ ${links}
           {generating && (
             <div className="glass p-12 rounded-2xl text-center">
               <Loader2 className="mx-auto mb-4 animate-spin text-[#f27d26]" size={48} />
-              <p className="text-white/40 uppercase tracking-widest text-sm">Crafting social captions...</p>
+              <p className="text-white/40 uppercase tracking-widest text-sm">{t('Crafting social captions...')}</p>
             </div>
           )}
 
@@ -295,7 +297,7 @@ ${links}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Instagram size={18} className="text-[#f27d26]" />
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">English Instagram Post</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">{t('English Instagram Post')}</span>
                   </div>
                   <div className="flex items-center gap-4">
                     {publishStatus.en.status === 'success' && (
@@ -341,7 +343,7 @@ ${links}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Instagram size={18} className="text-[#f27d26]" />
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">Arabic Instagram Post</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">{t('Arabic Instagram Post')}</span>
                   </div>
                   <div className="flex items-center gap-4">
                     {publishStatus.ar.status === 'success' && (
@@ -446,14 +448,14 @@ ${links}
         {/* Right: Status & Info (4 cols) */}
         <div className="lg:col-span-4 space-y-6">
           <section className="glass p-6 rounded-2xl border-white/5 space-y-6">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Publishing Status</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Publishing Status')}</h3>
 
             <div className="space-y-4">
               {/* EN Status */}
               <div className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
                 <div className="flex items-center gap-3">
                   <div className={`w-2 h-2 rounded-full ${publishStatus.en.status === 'success' ? 'bg-green-400' : publishStatus.en.status === 'error' ? 'bg-red-400' : 'bg-white/20'}`} />
-                  <span className="text-xs font-bold">English Account</span>
+                  <span className="text-xs font-bold">{t('English Account')}</span>
                 </div>
                 {publishStatus.en.status === 'loading' && <Loader2 className="animate-spin text-white/40" size={14} />}
                 {publishStatus.en.status === 'success' && <CheckCircle2 className="text-green-400" size={14} />}
@@ -464,7 +466,7 @@ ${links}
               <div className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
                 <div className="flex items-center gap-3">
                   <div className={`w-2 h-2 rounded-full ${publishStatus.ar.status === 'success' ? 'bg-green-400' : publishStatus.ar.status === 'error' ? 'bg-red-400' : 'bg-white/20'}`} />
-                  <span className="text-xs font-bold">Arabic Account</span>
+                  <span className="text-xs font-bold">{t('Arabic Account')}</span>
                 </div>
                 {publishStatus.ar.status === 'loading' && <Loader2 className="animate-spin text-white/40" size={14} />}
                 {publishStatus.ar.status === 'success' && <CheckCircle2 className="text-green-400" size={14} />}
@@ -486,7 +488,7 @@ ${links}
           </section>
 
           <section className="glass p-6 rounded-2xl border-white/5 space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Distribution Checklist</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Distribution Checklist')}</h3>
             <ul className="space-y-3">
               {[
                 "Branded visuals generated",

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { History, Search, Filter, Calendar, User, Activity, Database, Settings, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 import { fetchWithAuth } from '../lib/api';
+import { useLang } from '../context/LanguageContext';
 
 interface AuditLog {
   id: string;
@@ -21,6 +22,7 @@ export default function AuditLogs() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('ALL');
+  const { t } = useLang();
 
   useEffect(() => {
     fetchLogs();
@@ -63,8 +65,8 @@ export default function AuditLogs() {
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-8">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
         <div>
-          <h2 className="text-4xl font-bold tracking-tighter">Audit Trail</h2>
-          <p className="text-white/40 uppercase tracking-widest text-xs mt-1">System Traceability & Event Logs</p>
+          <h2 className="text-4xl font-bold tracking-tighter">{t('Audit Trail')}</h2>
+          <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('System Traceability & Event Logs')}</p>
         </div>
         
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -85,7 +87,7 @@ export default function AuditLogs() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" size={18} />
             <input
               type="text"
-              placeholder="Filter logs..."
+              placeholder={t('Filter logs...')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="bg-white/5 border border-white/10 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-[#f27d26] transition-colors w-full sm:w-64"
@@ -99,11 +101,11 @@ export default function AuditLogs() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-white/10 bg-white/5">
-                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">Timestamp</th>
-                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">User</th>
-                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">Action</th>
-                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">Entity</th>
-                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">Details</th>
+                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">{t('Timestamp')}</th>
+                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">{t('User')}</th>
+                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">{t('Action')}</th>
+                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">{t('Entity')}</th>
+                <th className="px-6 py-4 text-[10px] uppercase tracking-widest font-bold text-white/40">{t('Details')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -116,7 +118,7 @@ export default function AuditLogs() {
               ) : filteredLogs.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-white/20 uppercase tracking-widest text-xs">
-                    No logs found
+                    {t('No logs found')}
                   </td>
                 </tr>
               ) : (

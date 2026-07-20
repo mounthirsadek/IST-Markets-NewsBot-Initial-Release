@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { TrendingUp, CalendarDays, BarChart2, Hash, Layers } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { MARKET_SYMBOLS, MarketSymbol, articleMentionsSymbol, CATEGORY_COLORS, CATEGORY_BG } from '../data/symbols';
+import { useLang } from '../context/LanguageContext';
 
 interface NewsArticle {
   id: string;
@@ -31,6 +32,7 @@ export default function TrendingPage() {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<MarketSymbol['category'] | 'All'>('All');
+  const { t } = useLang();
 
   const today = new Date().toISOString().slice(0, 10);
   const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
@@ -107,10 +109,10 @@ export default function TrendingPage() {
         <div>
           <div className="flex items-center gap-2">
             <TrendingUp size={22} className="text-[#f27d26]" />
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">Trending Analysis</h2>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">{t('Trending Analysis')}</h2>
           </div>
           <p className="text-white/40 uppercase tracking-widest text-xs mt-1">
-            Most Circulated Instruments & Keywords
+            {t('Most Circulated Instruments & Keywords')}
           </p>
         </div>
 
@@ -118,7 +120,7 @@ export default function TrendingPage() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg px-3 py-2">
             <CalendarDays size={14} className="text-white/30 shrink-0" />
-            <span className="text-[10px] text-white/40 uppercase">From</span>
+            <span className="text-[10px] text-white/40 uppercase">{t('From')}</span>
             <input
               type="date"
               value={dateFrom}
@@ -128,7 +130,7 @@ export default function TrendingPage() {
           </div>
           <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg px-3 py-2">
             <CalendarDays size={14} className="text-white/30 shrink-0" />
-            <span className="text-[10px] text-white/40 uppercase">To</span>
+            <span className="text-[10px] text-white/40 uppercase">{t('To')}</span>
             <input
               type="date"
               value={dateTo}
@@ -142,10 +144,10 @@ export default function TrendingPage() {
       {/* ── Stats Bar ──────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Articles Analyzed', value: rangeArticles.length, color: 'text-[#f27d26]' },
-          { label: 'Active Symbols',    value: symbolTrending.length, color: 'text-purple-400' },
-          { label: 'Top Keywords',      value: keywordTrending.length, color: 'text-blue-400' },
-          { label: 'Days in Range',     value: daysDiff, color: 'text-green-400' },
+          { label: t('Articles Analyzed'), value: rangeArticles.length, color: 'text-[#f27d26]' },
+          { label: t('Active Symbols'),    value: symbolTrending.length, color: 'text-purple-400' },
+          { label: t('Top Keywords'),      value: keywordTrending.length, color: 'text-blue-400' },
+          { label: t('Days in Range'),     value: daysDiff, color: 'text-green-400' },
         ].map(s => (
           <div key={s.label} className="glass p-4 rounded-xl border border-white/5 text-center">
             <p className={`text-2xl md:text-3xl font-bold tracking-tighter ${s.color}`}>{loading ? '…' : s.value}</p>
@@ -159,7 +161,7 @@ export default function TrendingPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BarChart2 size={16} className="text-[#f27d26]" />
-            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Top Instruments</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Top Instruments')}</h3>
           </div>
           {/* Category tabs */}
           <div className="flex flex-wrap gap-1.5">
@@ -175,7 +177,7 @@ export default function TrendingPage() {
                     : 'bg-white/5 border-white/10 text-white/40 hover:text-white hover:bg-white/10'
                 }`}
               >
-                {cat}
+                {t(cat)}
               </button>
             ))}
           </div>
@@ -187,7 +189,7 @@ export default function TrendingPage() {
           </div>
         ) : symbolTrending.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-white/30 text-sm uppercase tracking-widest">No symbol data for this period</p>
+            <p className="text-white/30 text-sm uppercase tracking-widest">{t('No symbol data for this period')}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -231,8 +233,8 @@ export default function TrendingPage() {
       <div className="glass rounded-2xl border border-white/5 p-6 space-y-5">
         <div className="flex items-center gap-2">
           <Hash size={16} className="text-blue-400" />
-          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Top Keywords from Headlines</h3>
-          <span className="text-[10px] text-white/20">— word frequency analysis</span>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Top Keywords from Headlines')}</h3>
+          <span className="text-[10px] text-white/20">{t('— word frequency analysis')}</span>
         </div>
 
         {loading ? (
@@ -241,7 +243,7 @@ export default function TrendingPage() {
           </div>
         ) : keywordTrending.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-white/30 text-sm uppercase tracking-widest">No keyword data for this period</p>
+            <p className="text-white/30 text-sm uppercase tracking-widest">{t('No keyword data for this period')}</p>
           </div>
         ) : (
           <div className="flex flex-wrap gap-2 items-center">
@@ -268,7 +270,7 @@ export default function TrendingPage() {
       <div className="glass rounded-2xl border border-white/5 p-6 space-y-5">
         <div className="flex items-center gap-2">
           <Layers size={16} className="text-green-400" />
-          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">News Volume by Theme</h3>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('News Volume by Theme')}</h3>
         </div>
 
         {loading ? (
@@ -277,7 +279,7 @@ export default function TrendingPage() {
           </div>
         ) : themeTrending.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-white/30 text-sm uppercase tracking-widest">No theme data for this period</p>
+            <p className="text-white/30 text-sm uppercase tracking-widest">{t('No theme data for this period')}</p>
           </div>
         ) : (
           <div className="space-y-2.5">

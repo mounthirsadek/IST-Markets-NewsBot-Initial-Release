@@ -5,6 +5,7 @@ import { generateHookContent, generateStoryImage, generateVisualBrief, StoryCont
 import { fetchWithAuth } from '../lib/api';
 import { useAuthStore } from '../store';
 import { useBrandStore } from '../context/BrandContext';
+import { useLang } from '../context/LanguageContext';
 import { fetchMetricoolBrands, scheduleToMetricool, MetricoolBrand, getConnectedNetworks } from '../services/metricoolService';
 import BrandedCanvas from '../components/BrandedCanvas';
 
@@ -98,6 +99,7 @@ const extractDominantColors = (dataUrl: string, topN = 5): Promise<string[]> =>
   });
 
 export default function HooksEditor() {
+  const { t } = useLang();
   const { articleId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -488,9 +490,9 @@ export default function HooksEditor() {
           <div>
             <div className="flex items-center gap-2">
               <Zap size={20} className="text-yellow-400" />
-              <h2 className="text-2xl md:text-4xl font-bold tracking-tighter">Hooks Editor</h2>
+              <h2 className="text-2xl md:text-4xl font-bold tracking-tighter">{t('Hooks Editor')}</h2>
             </div>
-            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">Viral Hook-Based Content Generator</p>
+            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('Viral Hook-Based Content Generator')}</p>
           </div>
         </div>
 
@@ -501,7 +503,7 @@ export default function HooksEditor() {
             className="px-6 py-2 rounded-lg bg-white/5 hover:bg-white/10 font-bold transition-all flex items-center gap-2 disabled:opacity-50"
           >
             {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-            Save to Archive
+            {t('Save to Archive')}
           </button>
           <button
             onClick={openMetricool}
@@ -509,7 +511,7 @@ export default function HooksEditor() {
             className="hidden md:flex px-6 py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 font-bold text-purple-300 transition-all items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Radio size={18} />
-            Send to Metricool
+            {t('Send to Metricool')}
           </button>
         </div>
       </header>
@@ -517,14 +519,14 @@ export default function HooksEditor() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
         {/* ── Left: Article Selector (3 cols) ─────────────────────────────── */}
         <div className="xl:col-span-3 space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Select Article</h3>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Select Article')}</h3>
 
           {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={14} />
             <input
               type="text"
-              placeholder="Search articles..."
+              placeholder={t('Search articles...')}
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-2.5 text-xs focus:outline-none focus:border-yellow-400/50 transition-colors"
@@ -539,7 +541,7 @@ export default function HooksEditor() {
               </div>
             ) : filteredArticles.length === 0 ? (
               <div className="glass p-6 rounded-xl text-center">
-                <p className="text-white/30 text-xs uppercase tracking-widest">No articles found</p>
+                <p className="text-white/30 text-xs uppercase tracking-widest">{t('No articles found')}</p>
               </div>
             ) : (
               filteredArticles.map(article => {
@@ -580,14 +582,14 @@ export default function HooksEditor() {
         {/* ── Center: Hook Content (6 cols) ────────────────────────────────── */}
         <div className="xl:col-span-6 space-y-8">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Hook Content</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Hook Content')}</h3>
             {(enHeadline || arHeadline) && !generating && (
               <button
                 onClick={handleGenerate}
                 disabled={generating || !selectedArticle}
                 className="text-[10px] uppercase font-bold px-3 py-1 bg-white/5 hover:bg-white/10 rounded transition-colors disabled:opacity-50"
               >
-                Regenerate Hook
+                {t('Regenerate Hook')}
               </button>
             )}
           </div>

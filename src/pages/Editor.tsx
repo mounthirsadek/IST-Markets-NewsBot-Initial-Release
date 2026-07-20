@@ -6,6 +6,7 @@ import { rewriteArticle, generateStoryImage, generateVisualBrief, checkSafety, S
 import { fetchWithAuth } from '../lib/api';
 import { useAuthStore } from '../store';
 import { useBrandStore } from '../context/BrandContext';
+import { useLang } from '../context/LanguageContext';
 import { fetchMetricoolBrands, scheduleToMetricool, MetricoolBrand, getConnectedNetworks } from '../services/metricoolService';
 import BrandedCanvas from '../components/BrandedCanvas';
 
@@ -87,6 +88,7 @@ const extractDominantColors = (dataUrl: string, topN = 5): Promise<string[]> =>
   });
 
 export default function Editor() {
+  const { t } = useLang();
   const { articleId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -513,8 +515,8 @@ export default function Editor() {
             <ChevronLeft size={24} />
           </button>
           <div>
-            <h2 className="text-2xl md:text-4xl font-bold tracking-tighter">Editorial Review</h2>
-            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">Review, Edit & Regenerate</p>
+            <h2 className="text-2xl md:text-4xl font-bold tracking-tighter">{t('Editorial Review')}</h2>
+            <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('Review, Edit & Regenerate')}</p>
           </div>
         </div>
 
@@ -524,7 +526,7 @@ export default function Editor() {
             className="px-6 py-2 rounded-lg bg-white/5 hover:bg-white/10 font-bold transition-all flex items-center gap-2"
           >
             <Save size={18} />
-            Save Draft
+            {t('Save Draft')}
           </button>
           <button
             onClick={openMetricool}
@@ -532,14 +534,14 @@ export default function Editor() {
             className="hidden md:flex px-6 py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 font-bold text-purple-300 transition-all items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Radio size={18} />
-            Send to Metricool
+            {t('Send to Metricool')}
           </button>
           <button
             onClick={() => handleSave('scheduled')}
             className="btn-primary flex items-center gap-2"
           >
             <Send size={18} />
-            Approve & Continue
+            {t('Approve & Continue')}
           </button>
         </div>
       </header>
@@ -547,7 +549,7 @@ export default function Editor() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
         {/* Left: Original Article (3 cols) */}
         <div className="xl:col-span-3 space-y-6">
-          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Raw Source</h3>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Raw Source')}</h3>
           {originalArticle && (
             <div className="glass p-6 rounded-2xl border-white/5 space-y-4 sticky top-8">
               <div className="flex items-center justify-between">
@@ -571,14 +573,14 @@ export default function Editor() {
         {/* Center: Editorial Rewrites (6 cols) */}
         <div className="xl:col-span-6 space-y-8">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">Editorial Versions</h3>
+            <h3 className="text-sm font-bold uppercase tracking-widest text-white/40">{t('Editorial Versions')}</h3>
             <div className="flex gap-2">
               <button 
                 onClick={() => handleRewrite('all')}
                 disabled={generating}
                 className="text-[10px] uppercase font-bold px-3 py-1 bg-white/5 hover:bg-white/10 rounded transition-colors disabled:opacity-50"
               >
-                Regenerate All
+                {t('Regenerate All')}
               </button>
             </div>
           </div>

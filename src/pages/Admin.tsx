@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useAuthStore } from '../store';
+import { useLang } from '../context/LanguageContext';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type RoleKey = 'viewer' | 'editor' | 'senior-editor' | 'admin' | 'super-admin';
@@ -59,6 +60,7 @@ interface Toast { id: number; type: 'success' | 'error'; message: string }
 // ── Component ──────────────────────────────────────────────────────────────────
 export default function Admin() {
   const { role: myRole, user: myUser } = useAuthStore();
+  const { t } = useLang();
 
   const [users, setUsers]               = useState<UserRecord[]>([]);
   const [loading, setLoading]           = useState(true);
@@ -207,9 +209,9 @@ export default function Admin() {
       {/* Header */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-4xl font-bold tracking-tighter">User Management</h2>
+          <h2 className="text-4xl font-bold tracking-tighter">{t('User Management')}</h2>
           <p className="text-white/40 uppercase tracking-widest text-xs mt-1">
-            Access Control & Role Permissions
+            {t('Access Control & Role Permissions')}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -222,7 +224,7 @@ export default function Admin() {
             }`}
           >
             <Info size={13} />
-            Permissions
+            {t('Permissions')}
           </button>
           <button
             onClick={() => fetchUsers(true)}
@@ -230,14 +232,14 @@ export default function Admin() {
             className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-xs uppercase tracking-widest font-bold text-white/60 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
           >
             <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-            Refresh
+            {t('Refresh')}
           </button>
           <button
             onClick={() => setShowNewUser(true)}
             className="flex items-center gap-2 px-4 py-2 bg-[#f27d26] hover:bg-[#f27d26]/80 rounded-lg text-xs uppercase tracking-widest font-bold text-black transition-colors"
           >
             <UserPlus size={13} />
-            New User
+            {t('New User')}
           </button>
         </div>
       </header>
@@ -279,7 +281,7 @@ export default function Admin() {
             <div className="glass rounded-2xl border border-white/5 overflow-x-auto">
               <div className="px-5 py-4 border-b border-white/5 flex items-center justify-between">
                 <span className="text-xs uppercase tracking-widest font-bold text-white/60">
-                  Role Permissions Matrix
+                  {t('Role Permissions Matrix')}
                 </span>
                 <button onClick={() => setShowPerms(false)} className="text-white/30 hover:text-white/70 transition-colors">
                   <X size={14} />
@@ -337,7 +339,7 @@ export default function Admin() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={15} />
           <input
             type="text"
-            placeholder="Search by name or email…"
+            placeholder={t('Search by name or email…')}
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-[#f27d26] transition-colors placeholder:text-white/20"
@@ -370,18 +372,18 @@ export default function Admin() {
       ) : filtered.length === 0 ? (
         <div className="glass rounded-2xl border border-white/5 h-48 flex flex-col items-center justify-center gap-3 text-white/20">
           <Users size={28} />
-          <p className="text-sm">{searchTerm || roleFilter !== 'all' ? 'No users match your filters' : 'No users yet'}</p>
+          <p className="text-sm">{searchTerm || roleFilter !== 'all' ? t('No users match your filters') : t('No users yet')}</p>
         </div>
       ) : (
         <div className="glass rounded-2xl border border-white/5 overflow-hidden overflow-x-auto">
           <table className="w-full text-left min-w-[640px]">
             <thead>
               <tr className="border-b border-white/5 bg-white/[0.02]">
-                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">User</th>
-                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">Role</th>
+                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">{t('User')}</th>
+                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">{t('Role')}</th>
                 <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">2FA</th>
-                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">Joined</th>
-                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold text-right">Actions</th>
+                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold">{t('Joined')}</th>
+                <th className="px-5 py-3.5 text-[10px] uppercase tracking-widest text-white/40 font-bold text-right">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -548,8 +550,8 @@ export default function Admin() {
                   <AlertTriangle size={18} className="text-red-400" />
                 </div>
                 <div>
-                  <h3 className="font-bold">Remove User</h3>
-                  <p className="text-xs text-white/40 mt-0.5">This action cannot be undone</p>
+                  <h3 className="font-bold">{t('Remove User')}</h3>
+                  <p className="text-xs text-white/40 mt-0.5">{t('This action cannot be undone')}</p>
                 </div>
               </div>
 
@@ -569,7 +571,7 @@ export default function Admin() {
                   disabled={!!deletingId}
                   className="flex-1 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm font-medium hover:bg-white/10 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={confirmDelete}
@@ -577,9 +579,9 @@ export default function Admin() {
                   className="flex-1 px-4 py-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-sm font-bold text-red-400 hover:bg-red-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {deletingId ? (
-                    <><div className="w-3.5 h-3.5 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" /> Removing…</>
+                    <><div className="w-3.5 h-3.5 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" /> {t('Removing…')}</>
                   ) : (
-                    <><Trash2 size={13} /> Remove</>
+                    <><Trash2 size={13} /> {t('Remove')}</>
                   )}
                 </button>
               </div>
@@ -608,7 +610,7 @@ export default function Admin() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <UserPlus size={16} className="text-[#f27d26]" />
-                  <h3 className="text-sm font-bold uppercase tracking-widest text-white/60">Create New User</h3>
+                  <h3 className="text-sm font-bold uppercase tracking-widest text-white/60">{t('Create New User')}</h3>
                 </div>
                 <button onClick={() => setShowNewUser(false)} className="p-1.5 hover:bg-white/10 rounded-lg transition-colors">
                   <X size={16} className="text-white/40" />
@@ -703,7 +705,7 @@ export default function Admin() {
                   disabled={creating}
                   className="flex-1 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm font-medium hover:bg-white/10 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleCreateUser}
@@ -711,8 +713,8 @@ export default function Admin() {
                   className="flex-1 px-4 py-2.5 bg-[#f27d26] hover:bg-[#f27d26]/80 rounded-xl text-sm font-bold text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {creating
-                    ? <><Loader2 size={14} className="animate-spin" /> Creating…</>
-                    : <><UserPlus size={14} /> Create User</>}
+                    ? <><Loader2 size={14} className="animate-spin" /> {t('Creating…')}</>
+                    : <><UserPlus size={14} /> {t('Create User')}</>}
                 </button>
               </div>
             </motion.div>

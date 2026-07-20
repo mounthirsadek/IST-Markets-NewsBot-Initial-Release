@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Send, Download, RefreshCw, Plus, Trash2, Zap, Calendar, TrendingUp, Radio, ChevronRight, Sparkles, User, ImageIcon, X, Loader2, AlertCircle } from 'lucide-react';
 import { useBrandStore } from '../context/BrandContext';
+import { useLang } from '../context/LanguageContext';
 import { fetchWithAuth } from '../lib/api';
 import BrandedCanvas, { renderMarsadCardToDataUrl } from '../components/BrandedCanvas';
 import { fetchMetricoolBrands, scheduleToMetricool, MetricoolBrand, getConnectedNetworks } from '../services/metricoolService';
@@ -186,6 +187,7 @@ function generateCardCaption(
 // ══════════════════════════════════════════════════════════════════════════════
 export default function MarsadCards() {
   const { activeBrand } = useBrandStore();
+  const { t } = useLang();
   const { toast, show: showToast } = useToast();
 
   const [activeTab, setActiveTab]   = useState<CardType>('signal');
@@ -623,7 +625,7 @@ export default function MarsadCards() {
               style={active ? { color: tab.color, borderColor: tab.color } : {}}
             >
               <Icon size={16} />
-              {tab.label}
+              {t(tab.label)}
             </button>
           );
         })}
@@ -1261,18 +1263,18 @@ export default function MarsadCards() {
               className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-medium bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
               title="Downloads Arabic + English versions">
               <Download size={14} />
-              Download AR + EN
+              {t('Download AR + EN')}
             </button>
             <button onClick={openMetricool} disabled={!activeImageUrl}
               className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-medium bg-purple-500/10 border border-purple-500/25 text-purple-300 hover:bg-purple-500/20 transition-colors disabled:opacity-40">
               <Radio size={14} />
-              Metricool
+              {t('Metricool')}
             </button>
             <button onClick={() => setTgLangModalOpen(true)} disabled={publishing}
               style={{ backgroundColor: accent + '20', borderColor: accent + '60', color: accent }}
               className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-medium border transition-all hover:opacity-80 disabled:opacity-50">
               <Send size={14} />
-              {publishing ? 'Posting…' : 'Telegram'}
+              {publishing ? t('Posting…') : t('Telegram')}
             </button>
           </div>
         </div>
@@ -1301,7 +1303,7 @@ export default function MarsadCards() {
                   style={{ aspectRatio: '1080/1350' }}>
                   <div className="flex flex-col items-center gap-2 text-white/25">
                     <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-[#C9A84C]" />
-                    <p className="text-xs">Rendering AR…</p>
+                    <p className="text-xs">{t('Rendering AR…')}</p>
                   </div>
                 </div>
               )}
@@ -1309,7 +1311,7 @@ export default function MarsadCards() {
               {/* AR Caption editor */}
               <div className="w-full space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] uppercase tracking-widest text-white/35">Arabic Caption</label>
+                  <label className="text-[10px] uppercase tracking-widest text-white/35">{t('Arabic Caption')}</label>
                   <button onClick={() => setArCaption(generateCardCaption('ar', activeTab, signal, calendar, pot, webinar))}
                     className="text-[9px] text-[#C9A84C]/60 hover:text-[#C9A84C] transition-colors">↺ Reset</button>
                 </div>
@@ -1344,7 +1346,7 @@ export default function MarsadCards() {
                   style={{ aspectRatio: '1080/1350' }}>
                   <div className="flex flex-col items-center gap-2 text-white/25">
                     <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-blue-500" />
-                    <p className="text-xs">Rendering EN…</p>
+                    <p className="text-xs">{t('Rendering EN…')}</p>
                   </div>
                 </div>
               )}
@@ -1352,7 +1354,7 @@ export default function MarsadCards() {
               {/* EN Caption editor */}
               <div className="w-full space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] uppercase tracking-widest text-white/35">English Caption</label>
+                  <label className="text-[10px] uppercase tracking-widest text-white/35">{t('English Caption')}</label>
                   <button onClick={() => setEnCaption(generateCardCaption('en', activeTab, signal, calendar, pot, webinar))}
                     className="text-[9px] text-blue-400/60 hover:text-blue-400 transition-colors">↺ Reset</button>
                 </div>

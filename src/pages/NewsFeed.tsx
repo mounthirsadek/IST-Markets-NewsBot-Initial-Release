@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { Search, Filter, RefreshCw, ExternalLink, PenTool, CheckCircle2, XCircle, Sparkles, Plus, CalendarDays, Tag, Globe, X, Zap } from 'lucide-react';
 import { useAuthStore } from '../store';
 import { fetchWithAuth } from '../lib/api';
+import { useLang } from '../context/LanguageContext';
 import { MARKET_SYMBOLS, articleMentionsSymbol, CATEGORY_COLORS } from '../data/symbols';
 
 interface NewsArticle {
@@ -48,6 +49,7 @@ const RSS_SOURCES_UI = [
 const SOURCE_CATEGORIES = ['General', 'Forex News', 'Energy', 'Crypto', 'Central Banks', 'Arabic'];
 
 export default function NewsFeed() {
+  const { t } = useLang();
   const navigate = useNavigate();
   const [articles, setArticles] = useState<NewsArticle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -272,8 +274,8 @@ export default function NewsFeed() {
       {/* Header */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
         <div>
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">News Review</h2>
-          <p className="text-white/40 uppercase tracking-widest text-xs mt-1">Review and Select Market Intelligence</p>
+          <h2 className="text-3xl md:text-4xl font-bold tracking-tighter">{t('News Review')}</h2>
+          <p className="text-white/40 uppercase tracking-widest text-xs mt-1">{t('Review and Select Market Intelligence')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 md:gap-3">
@@ -283,7 +285,7 @@ export default function NewsFeed() {
               className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#f27d26] text-black font-bold hover:bg-[#f27d26]/90 transition-all"
             >
               <Sparkles size={18} />
-              Create Rewrite Job ({selectedIds.size})
+              {t('Create Rewrite Job')} ({selectedIds.size})
             </button>
           )}
           <select
@@ -305,7 +307,7 @@ export default function NewsFeed() {
             className="btn-primary flex items-center gap-2 disabled:opacity-50"
           >
             <RefreshCw size={18} className={fetching ? "animate-spin" : ""} />
-            {fetching ? "Fetching..." : "Fetch News"}
+            {fetching ? t('Fetching...') : t('Fetch News')}
           </button>
           <button
             onClick={handleFetchAll}
@@ -313,14 +315,14 @@ export default function NewsFeed() {
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#f27d26] text-black font-bold hover:bg-[#f27d26]/90 transition-all disabled:opacity-50"
           >
             <Zap size={18} className={fetchingAll ? "animate-pulse" : ""} />
-            {fetchingAll ? `${fetchAllProgress?.done ?? 0}/${fetchAllProgress?.total ?? 0}` : "Fetch All"}
+            {fetchingAll ? `${fetchAllProgress?.done ?? 0}/${fetchAllProgress?.total ?? 0}` : t('Fetch All')}
           </button>
           <button 
             onClick={() => setShowManualModal(true)}
             className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all flex items-center gap-2"
           >
             <Plus size={18} />
-            Manual Entry
+            {t('Manual Entry')}
           </button>
         </div>
       </header>
@@ -372,7 +374,7 @@ export default function NewsFeed() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={14} />
             <input
               type="text"
-              placeholder="Keyword search..."
+              placeholder={t('Keyword search...')}
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-2.5 text-xs focus:outline-none focus:border-[#f27d26] transition-colors"
@@ -398,7 +400,7 @@ export default function NewsFeed() {
               onChange={e => setFilterTheme(e.target.value)}
               className="flex-1 bg-transparent text-xs focus:outline-none text-white/80 min-w-0"
             >
-              <option value="">All Themes</option>
+              <option value="">{t('All Themes')}</option>
               {allThemes.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
@@ -411,7 +413,7 @@ export default function NewsFeed() {
               onChange={e => setFilterSource(e.target.value)}
               className="flex-1 bg-transparent text-xs focus:outline-none text-white/80 min-w-0"
             >
-              <option value="">All Sources</option>
+              <option value="">{t('All Sources')}</option>
               {allSources.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
@@ -425,7 +427,7 @@ export default function NewsFeed() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-red-400/10 border border-white/10 hover:border-red-400/20 text-white/40 hover:text-red-400 transition-all text-xs"
             >
               <X size={13} />
-              Clear filters
+              {t('Clear filters')}
             </button>
           </div>
         )}
@@ -479,7 +481,7 @@ export default function NewsFeed() {
             className="glass w-full max-w-2xl p-8 rounded-2xl border-white/10 space-y-6"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-2xl font-bold tracking-tight">Manual News Entry</h3>
+              <h3 className="text-2xl font-bold tracking-tight">{t('Manual News Entry')}</h3>
               <button onClick={() => setShowManualModal(false)} className="text-white/40 hover:text-white">
                 <XCircle size={24} />
               </button>
@@ -487,7 +489,7 @@ export default function NewsFeed() {
 
             <form onSubmit={handleManualSubmit} className="space-y-4">
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest text-white/40">Headline</label>
+                <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Headline')}</label>
                 <input 
                   required
                   value={manualArticle.headline}
@@ -498,7 +500,7 @@ export default function NewsFeed() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest text-white/40">Body Content</label>
+                <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Body Content')}</label>
                 <textarea 
                   required
                   rows={4}
@@ -511,7 +513,7 @@ export default function NewsFeed() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest text-white/40">Theme</label>
+                  <label className="text-[10px] uppercase tracking-widest text-white/40">{t('Theme')}</label>
                   <select 
                     value={manualArticle.theme}
                     onChange={e => setManualArticle({...manualArticle, theme: e.target.value})}
@@ -542,13 +544,13 @@ export default function NewsFeed() {
                   onClick={() => setShowManualModal(false)}
                   className="px-6 py-2 rounded-lg bg-white/5 hover:bg-white/10 font-bold transition-all"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
-                <button 
+                <button
                   type="submit"
                   className="btn-primary"
                 >
-                  Add Article
+                  {t('Add Article')}
                 </button>
               </div>
             </form>
@@ -580,7 +582,7 @@ export default function NewsFeed() {
         <div className="grid grid-cols-1 gap-4">
           {filteredArticles.length === 0 ? (
             <div className="glass p-12 rounded-2xl text-center">
-              <p className="text-white/40 uppercase tracking-widest text-sm">No articles for review</p>
+              <p className="text-white/40 uppercase tracking-widest text-sm">{t('No articles for review')}</p>
             </div>
           ) : (
             filteredArticles.map((article, idx) => (
