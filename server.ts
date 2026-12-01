@@ -77,6 +77,48 @@ function verifyJWT(token: string): JWTPayload {
   return jwt.verify(token, JWT_SECRET) as JWTPayload;
 }
 
+// ── Feed date helpers ─────────────────────────────────────────────────────────
+// Feeds use mixed formats: RFC822 ("Tue, 01 Dec 2026 06:21:19 GMT"), ISO 8601,
+// and zone-less "2026-12-01 04:44:41" (investing.com, treated as UTC).
+function parseFeedDate(raw: unknown): Date | null {
+  const s = String((raw && typeof raw === 'object' ? (raw as any)['#text'] : raw) ?? '').trim();
+  if (!s) return null;
+  let d: Date;
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(s)) d = new Date(s.replace(' ', 'T') + 'Z');
+  else d = new Date(s);
+  if (isNaN(d.getTime())) return null;
+  // Clamp future-dated items so a bad feed can't pin itself to the top
+  const now = Date.now();
+  if (d.getTime() > now + 5 * 60 * 1000) return new Date(now);
+  return d;
+}
+
+/** Date → 'YYYY-MM-DD HH:MM:SS' in UTC (explicit string so mysql2 never shifts timezones) */
+function toMySQLUTC(d: Date): string {
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** One-time (idempotent) backfill of news.published_at for rows created before the column existed */
+async function backfillNewsPublishedAt() {
+  try {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT id, published_at_source, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created FROM news WHERE published_at IS NULL"
+    );
+    if (!rows.length) return;
+    let n = 0;
+    for (const r of rows) {
+      const d = parseFeedDate(r.published_at_source);
+      const value = d ? toMySQLUTC(d) : r.created; // fall back to insert time
+      if (!value) continue;
+      await pool.query('UPDATE news SET published_at = ? WHERE id = ?', [value, r.id]);
+      n++;
+    }
+    console.log(`🗓️  Backfilled published_at for ${n} news rows`);
+  } catch (e: any) {
+    console.error('[backfillNewsPublishedAt]', e.message);
+  }
+}
+
 // ── MySQL Schema Initialization ───────────────────────────────────────────────
 async function initSchema() {
   const conn = await pool.getConnection();
@@ -217,6 +259,11 @@ async function initSchema() {
       // Branded canvas snapshots (compressed JPEG data URLs saved alongside stories)
       "ALTER TABLE stories ADD COLUMN en_branded_url MEDIUMTEXT",
       "ALTER TABLE stories ADD COLUMN ar_branded_url MEDIUMTEXT",
+      // News: real DATETIME for ordering (published_at_source is a free-text VARCHAR
+      // like "Wed, 8 Jul 2026 …" which sorts alphabetically, hiding new articles)
+      "ALTER TABLE news ADD COLUMN published_at DATETIME NULL",
+      "ALTER TABLE news ADD INDEX idx_news_published_at (published_at)",
+      "ALTER TABLE fetch_sessions ADD COLUMN error TEXT NULL",
     ];
     for (const sql of migrations) {
       try { await conn.query(sql); } catch (_) { /* column already exists or no change needed */ }
@@ -291,6 +338,7 @@ async function startServer() {
   // Initialize schema + admin
   await initSchema();
   await bootstrapSuperAdmin();
+  await backfillNewsPublishedAt();
 
   const app = express();
   const PORT = 3000;
@@ -846,10 +894,10 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
 
   const RSS_SOURCES: Record<string, { label: string; url: string; category: string }> = {
     'bloomberg':      { label: 'Bloomberg Markets',     url: 'https://feeds.bloomberg.com/markets/news.rss',                            category: 'General'       },
-    'yahoo':          { label: 'Yahoo Finance',          url: 'https://finance.yahoo.com/rss/topfinstories',                            category: 'General'       },
+    'yahoo':          { label: 'Yahoo Finance',          url: 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US', category: 'General' },
     'cnbc':           { label: 'CNBC Markets',           url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html',                  category: 'General'       },
     'bbc':            { label: 'BBC Business',           url: 'https://feeds.bbci.co.uk/news/business/rss.xml',                        category: 'General'       },
-    'marketwatch':    { label: 'MarketWatch',            url: 'https://feeds.content.dowjones.io/public/rss/mw_realtimeheadlines',      category: 'General'       },
+    'marketwatch':    { label: 'MarketWatch',            url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories',             category: 'General'       },
     'zerohedge':      { label: 'Zero Hedge',             url: 'https://cms.zerohedge.com/fullrss2.xml',                                category: 'General'       },
     'oilprice':       { label: 'OilPrice.com',           url: 'https://oilprice.com/rss/main',                                         category: 'Energy'        },
     'coindesk':       { label: 'CoinDesk',               url: 'https://www.coindesk.com/arc/outboundfeeds/rss/',                       category: 'Crypto'        },
@@ -862,9 +910,9 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
     'rt_ar':          { label: 'RT عربي — اقتصاد',      url: 'https://arabic.rt.com/rss/business/',                                   category: 'Arabic'        },
     'forexlive':      { label: 'ForexLive',              url: 'https://www.forexlive.com/feed/',                                       category: 'Forex News'    },
     'fxstreet':       { label: 'FXStreet',               url: 'https://www.fxstreet.com/rss/news',                                    category: 'Forex News'    },
-    'dailyfx':        { label: 'DailyFX',                url: 'https://www.dailyfx.com/feeds/all',                                    category: 'Forex News'    },
+    'investing_fx':   { label: 'Investing.com Forex',    url: 'https://www.investing.com/rss/news_1.rss',                             category: 'Forex News'    },
     'nasdaq_news':    { label: 'Nasdaq Markets News',    url: 'https://www.nasdaq.com/feed/rssoutbound?category=Markets',              category: 'General'       },
-    'fxempire':       { label: 'FX Empire',              url: 'https://www.fxempire.com/api/v1/en/articles/rss',                      category: 'Forex News'    },
+    'fxempire':       { label: 'FX Empire',              url: 'https://www.fxempire.com/api/v1/en/articles/rss/forecasts',            category: 'Forex News'    },
   };
 
   const fetchRSSFeed = async (sourceKey: string): Promise<{ title: string; content: string; url: string; date: string; source: string }[]> => {
@@ -886,12 +934,13 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
     const result = parser.parse(body);
     const items: any[] = result?.rss?.channel?.item || result?.feed?.entry || [];
     const itemArr = Array.isArray(items) ? items : [items];
-    return itemArr.slice(0, 15).map((item: any) => {
+    return itemArr.slice(0, 30).map((item: any) => {
       const title   = (typeof item.title === 'object' ? item.title?.['#text'] : item.title) || '';
       const content = item['content:encoded'] || (typeof item.description === 'object' ? item.description?.['#text'] : item.description) || item.summary?.['#text'] || item.summary || '';
       const link    = (typeof item.link === 'object' ? item.link?.['@_href'] || item.link?.['#text'] : item.link) || (typeof item.guid === 'object' ? item.guid?.['#text'] : item.guid) || '';
-      const date    = item.pubDate || item.published || item.updated || new Date().toISOString();
-      return { title: String(title).trim(), content: String(content).replace(/<[^>]*>/g, ' ').trim(), url: String(link).trim(), date: String(date).trim(), source: src.label };
+      const parsed  = parseFeedDate(item.pubDate || item.published || item.updated || item['dc:date']);
+      const date    = (parsed || new Date()).toISOString();
+      return { title: String(title).trim(), content: String(content).replace(/<[^>]*>/g, ' ').trim(), url: String(link).trim(), date, source: src.label };
     }).filter(i => i.title && i.url);
   };
 
@@ -927,81 +976,156 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
     res.json(RSS_SOURCES);
   });
 
-  // GET /api/news/fetch  (FMP API)
-  app.get('/api/news/fetch', checkAuth, async (req: any, res: any) => {
-    try {
-      const apiKey = process.env.FMP_API_KEY;
-      if (!apiKey) return res.status(400).json({ error: 'FMP_API_KEY not configured' });
-      const sessionId = randomUUID();
-      const fmpResponse = await axios.get('https://financialmodelingprep.com/stable/fmp-articles', {
-        params: { limit: 10, apikey: apiKey }
-      });
-      const rawNews = Array.isArray(fmpResponse.data) ? fmpResponse.data : (fmpResponse.data.content || []);
-      let approvedCount = 0, rejectedCount = 0;
+  // ── Shared ingest: store a batch of items, skipping duplicates ─────────────
+  type FeedItem = { title: string; content: string; url: string; date: string; source: string };
+  type IngestResult = { source: string; total: number; inserted: number; rejected: number; error?: string };
 
-      for (const article of rawNews) {
-        const title   = article.title || 'No Title';
-        const content = article.content || article.body || '';
-        const url     = article.link || article.url || `https://financialmodelingprep.com/news/${Date.now()}`;
-        const source  = article.site || article.source || 'FMP';
-        const date    = article.date || article.publishedDate || new Date().toISOString();
-        const safety  = runSafetyFilter(title, content);
-        const theme   = classifyTheme(title + ' ' + content);
-        const assets  = ASSETS.filter(a => (title + ' ' + content).toUpperCase().includes(a));
-
-        const [existing] = await pool.query<mysql.RowDataPacket[]>('SELECT id FROM news WHERE article_url = ?', [url]);
-        if (!existing.length) {
-          await pool.query(
-            'INSERT INTO news (id, headline, article_body, article_url, source_name, published_at_source, session_id, theme, asset_tags, safety_status, rejection_reason, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-            [randomUUID(), title, content, url, source, date, sessionId, theme, JSON.stringify(assets),
-             safety.status, safety.reason || null, safety.status === 'unsafe' ? 'rejected' : 'pending']
-          );
-          safety.status === 'unsafe' ? rejectedCount++ : approvedCount++;
-        }
-      }
-      await pool.query(
-        'INSERT INTO fetch_sessions (id, fetched_by, fetched_at, total_articles, approved_articles, rejected_articles) VALUES (?,?,NOW(),?,?,?)',
-        [sessionId, req.user.id, rawNews.length, approvedCount, rejectedCount]
-      );
-      res.json({ message: 'News fetch complete', approved: approvedCount, rejected: rejectedCount, sessionId });
-    } catch (e: any) {
-      console.error('[news/fetch]', e.message);
-      res.status(500).json({ error: 'Failed to fetch news' });
-    }
-  });
-
-  // GET /api/news/fetch-rss
-  app.get('/api/news/fetch-rss', checkAuth, async (req: any, res: any) => {
-    const sourceKey = (req.query.source as string) || 'bloomberg';
-    try {
-      if (!RSS_SOURCES[sourceKey]) return res.status(400).json({ error: `Unknown source: ${sourceKey}` });
-      const sessionId = randomUUID();
-      const rawItems  = await fetchRSSFeed(sourceKey);
-      let approvedCount = 0, rejectedCount = 0;
-
-      for (const item of rawItems) {
+  const insertItems = async (items: FeedItem[], sourceKey: string | null, userId: string | null): Promise<IngestResult> => {
+    const sessionId = randomUUID();
+    let inserted = 0, rejected = 0;
+    for (const item of items) {
+      try {
+        if (!item.title || !item.url || item.url.length > 700) continue;
         const safety = runSafetyFilter(item.title, item.content);
         const theme  = classifyTheme(item.title + ' ' + item.content);
         const assets = ASSETS.filter(a => (item.title + ' ' + item.content).toUpperCase().includes(a));
-        const [existing] = await pool.query<mysql.RowDataPacket[]>('SELECT id FROM news WHERE article_url = ?', [item.url]);
-        if (!existing.length) {
-          await pool.query(
-            'INSERT INTO news (id, headline, article_body, article_url, source_name, source_key, published_at_source, session_id, theme, asset_tags, safety_status, rejection_reason, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            [randomUUID(), item.title, item.content, item.url, item.source, sourceKey, item.date,
-             sessionId, theme, JSON.stringify(assets), safety.status, safety.reason || null,
-             safety.status === 'unsafe' ? 'rejected' : 'pending']
-          );
-          safety.status === 'unsafe' ? rejectedCount++ : approvedCount++;
-        }
+        const pub    = parseFeedDate(item.date) || new Date();
+        // INSERT IGNORE: duplicate article_url (UNIQUE) is skipped instead of failing the batch,
+        // so a manual fetch racing the background scheduler is harmless.
+        const [r] = await pool.query<mysql.ResultSetHeader>(
+          'INSERT IGNORE INTO news (id, headline, article_body, article_url, source_name, source_key, published_at_source, published_at, session_id, theme, asset_tags, safety_status, rejection_reason, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          [randomUUID(), item.title.slice(0, 1000), item.content, item.url, item.source, sourceKey,
+           pub.toISOString(), toMySQLUTC(pub), sessionId, theme, JSON.stringify(assets),
+           safety.status, safety.reason || null, safety.status === 'unsafe' ? 'rejected' : 'pending']
+        );
+        if (r.affectedRows > 0) { inserted++; if (safety.status === 'unsafe') rejected++; }
+      } catch (e: any) {
+        console.error(`[news/ingest:${sourceKey || 'fmp'}] item failed:`, e.message);
       }
-      await pool.query(
-        'INSERT INTO fetch_sessions (id, source, fetched_by, fetched_at, total_articles, approved_articles, rejected_articles) VALUES (?,?,?,NOW(),?,?,?)',
-        [sessionId, sourceKey, req.user.id, rawItems.length, approvedCount, rejectedCount]
-      );
-      res.json({ message: 'RSS fetch complete', source: sourceKey, approved: approvedCount, rejected: rejectedCount, sessionId });
+    }
+    await pool.query(
+      'INSERT INTO fetch_sessions (id, source, fetched_by, fetched_at, total_articles, approved_articles, rejected_articles) VALUES (?,?,?,NOW(),?,?,?)',
+      [sessionId, sourceKey || 'fmp', userId, items.length, inserted - rejected, rejected]
+    );
+    return { source: sourceKey || 'fmp', total: items.length, inserted, rejected };
+  };
+
+  const fetchFMPItems = async (): Promise<FeedItem[]> => {
+    const apiKey = process.env.FMP_API_KEY;
+    if (!apiKey) throw new Error('FMP_API_KEY not configured');
+    const fmpResponse = await axios.get('https://financialmodelingprep.com/stable/fmp-articles', {
+      params: { limit: 20, apikey: apiKey }, timeout: 15000,
+    });
+    const rawNews = Array.isArray(fmpResponse.data) ? fmpResponse.data : (fmpResponse.data.content || []);
+    return rawNews.map((a: any) => ({
+      title:   String(a.title || 'No Title').trim(),
+      content: String(a.content || a.body || '').replace(/<[^>]*>/g, ' ').trim(),
+      url:     String(a.link || a.url || '').trim(),
+      date:    (parseFeedDate(a.date || a.publishedDate) || new Date()).toISOString(),
+      source:  a.site || a.source || 'FMP',
+    }));
+  };
+
+  /** Fetch + store one source ('fmp' or an RSS_SOURCES key). Never throws. */
+  const ingestSource = async (sourceKey: string, userId: string | null): Promise<IngestResult> => {
+    try {
+      const items = sourceKey === 'fmp' ? await fetchFMPItems() : await fetchRSSFeed(sourceKey);
+      return await insertItems(items, sourceKey === 'fmp' ? null : sourceKey, userId);
     } catch (e: any) {
-      console.error(`[news/fetch-rss:${sourceKey}]`, e.message);
-      res.status(500).json({ error: `Failed to fetch from ${RSS_SOURCES[sourceKey]?.label || sourceKey}: ${e.message}` });
+      const msg = e?.response?.status ? `HTTP ${e.response.status}` : (e?.message || String(e));
+      console.error(`[news/ingest:${sourceKey}] ${msg}`);
+      try {
+        await pool.query(
+          'INSERT INTO fetch_sessions (id, source, fetched_by, fetched_at, total_articles, approved_articles, rejected_articles, error) VALUES (?,?,?,NOW(),0,0,0,?)',
+          [randomUUID(), sourceKey, userId, msg.slice(0, 1000)]
+        );
+      } catch (_) { /* ignore */ }
+      return { source: sourceKey, total: 0, inserted: 0, rejected: 0, error: msg };
+    }
+  };
+
+  /** Fetch every source with limited concurrency */
+  const ingestAllSources = async (userId: string | null): Promise<IngestResult[]> => {
+    const keys = [...Object.keys(RSS_SOURCES), ...(process.env.FMP_API_KEY ? ['fmp'] : [])];
+    const results: IngestResult[] = [];
+    const CONCURRENCY = 4;
+    for (let i = 0; i < keys.length; i += CONCURRENCY) {
+      const batch = await Promise.all(keys.slice(i, i + CONCURRENCY).map(k => ingestSource(k, userId)));
+      results.push(...batch);
+    }
+    return results;
+  };
+
+  // ── Background auto-fetch scheduler ─────────────────────────────────────────
+  // NEWS_AUTO_FETCH_MINUTES: interval in minutes (default 15). Set to 0 to disable.
+  const autoFetchMinutes = Number(process.env.NEWS_AUTO_FETCH_MINUTES ?? 15);
+  const autoFetchState: { running: boolean; lastRunAt: string | null; lastResults: IngestResult[]; intervalMinutes: number } =
+    { running: false, lastRunAt: null, lastResults: [], intervalMinutes: autoFetchMinutes };
+
+  const runAutoFetch = async () => {
+    if (autoFetchState.running) return;
+    autoFetchState.running = true;
+    try {
+      const results = await ingestAllSources(null);
+      autoFetchState.lastRunAt = new Date().toISOString();
+      autoFetchState.lastResults = results;
+      const inserted = results.reduce((s, r) => s + r.inserted, 0);
+      const failed = results.filter(r => r.error);
+      console.log(`📰 Auto-fetch: ${inserted} new articles from ${results.length - failed.length}/${results.length} sources` +
+        (failed.length ? ` — failed: ${failed.map(f => `${f.source} (${f.error})`).join(', ')}` : ''));
+    } catch (e: any) {
+      console.error('[news/auto-fetch]', e.message);
+    } finally {
+      autoFetchState.running = false;
+    }
+  };
+
+  if (autoFetchMinutes > 0) {
+    setTimeout(runAutoFetch, 20 * 1000); // first run shortly after boot
+    setInterval(runAutoFetch, autoFetchMinutes * 60 * 1000);
+    console.log(`📰 News auto-fetch enabled every ${autoFetchMinutes} min`);
+  } else {
+    console.log('📰 News auto-fetch disabled (NEWS_AUTO_FETCH_MINUTES=0)');
+  }
+
+  // GET /api/news/fetch  (FMP API)
+  app.get('/api/news/fetch', checkAuth, async (req: any, res: any) => {
+    const r = await ingestSource('fmp', req.user.id);
+    if (r.error) return res.status(r.error.includes('not configured') ? 400 : 502).json({ error: `Failed to fetch from FMP: ${r.error}` });
+    res.json({ message: 'News fetch complete', source: 'fmp', approved: r.inserted - r.rejected, rejected: r.rejected, inserted: r.inserted, total: r.total });
+  });
+
+  // GET /api/news/fetch-rss?source=key
+  app.get('/api/news/fetch-rss', checkAuth, async (req: any, res: any) => {
+    const sourceKey = (req.query.source as string) || 'bloomberg';
+    if (!RSS_SOURCES[sourceKey]) return res.status(400).json({ error: `Unknown source: ${sourceKey}` });
+    const r = await ingestSource(sourceKey, req.user.id);
+    if (r.error) return res.status(502).json({ error: `Failed to fetch from ${RSS_SOURCES[sourceKey].label}: ${r.error}` });
+    res.json({ message: 'RSS fetch complete', source: sourceKey, approved: r.inserted - r.rejected, rejected: r.rejected, inserted: r.inserted, total: r.total });
+  });
+
+  // POST /api/news/fetch-all  (all sources, server-side, in parallel batches)
+  app.post('/api/news/fetch-all', checkAuth, async (req: any, res: any) => {
+    const results = await ingestAllSources(req.user.id);
+    res.json({
+      inserted: results.reduce((s, r) => s + r.inserted, 0),
+      failed: results.filter(r => r.error).map(r => ({ source: r.source, label: RSS_SOURCES[r.source]?.label || r.source, error: r.error })),
+      results,
+    });
+  });
+
+  // GET /api/news/status  (auto-fetch state + latest fetch per source)
+  app.get('/api/news/status', checkAuth, async (req: any, res: any) => {
+    try {
+      const [rows] = await pool.query<mysql.RowDataPacket[]>(`
+        SELECT f.source, f.fetched_at, f.total_articles, f.approved_articles, f.error
+        FROM fetch_sessions f
+        JOIN (SELECT source, MAX(fetched_at) m FROM fetch_sessions GROUP BY source) x
+          ON x.source = f.source AND x.m = f.fetched_at`);
+      const [[latest]] = await pool.query<mysql.RowDataPacket[]>('SELECT MAX(published_at) newest, COUNT(*) total FROM news');
+      res.json({ autoFetch: autoFetchState, sources: rows, newestArticle: latest?.newest || null, totalArticles: latest?.total || 0 });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
     }
   });
 
@@ -1009,7 +1133,8 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
   app.get('/api/news/articles', checkAuth, async (req: any, res: any) => {
     try {
       const [rows] = await pool.query<mysql.RowDataPacket[]>(
-        'SELECT * FROM news ORDER BY published_at_source DESC, created_at DESC LIMIT 500'
+        // Order by the real DATETIME column — published_at_source is text and sorts alphabetically
+        'SELECT * FROM news ORDER BY COALESCE(published_at, created_at) DESC, created_at DESC LIMIT 500'
       );
       res.json(rows);
     } catch (e: any) {
@@ -1034,9 +1159,9 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
       const data = req.body;
       const id = randomUUID();
       await pool.query(
-        'INSERT INTO news (id, headline, article_body, article_url, source_name, published_at_source, theme, asset_tags, safety_status, status) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO news (id, headline, article_body, article_url, source_name, published_at_source, published_at, theme, asset_tags, safety_status, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         [id, data.headline, data.article_body, data.article_url || `manual-${id}`,
-         data.source_name || 'Manual Entry', new Date().toISOString(),
+         data.source_name || 'Manual Entry', new Date().toISOString(), toMySQLUTC(new Date()),
          data.theme || 'Market Update', JSON.stringify(data.asset_tags || []),
          'safe', 'pending']
       );
