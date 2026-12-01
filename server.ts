@@ -995,10 +995,17 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
   //  RSS / NEWS SOURCES
   // ═══════════════════════════════════════════════════════════════════════════
 
-  const RSS_SOURCES: Record<string, { label: string; url: string; category: string }> = {
+  // Google News RSS restricted to one site — last-resort fallback for sites whose CDN
+  // (Akamai / Cloudflare) blocks datacenter IPs with HTTP 403.
+  const googleNewsFeed = (query: string) =>
+    `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+
+  // fallbacks: tried in order when the primary URL fails (403, timeout, non-XML, empty)
+  const RSS_SOURCES: Record<string, { label: string; url: string; category: string; fallbacks?: string[] }> = {
     'bloomberg':      { label: 'Bloomberg Markets',     url: 'https://feeds.bloomberg.com/markets/news.rss',                            category: 'General'       },
     'yahoo':          { label: 'Yahoo Finance',          url: 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US', category: 'General' },
-    'cnbc':           { label: 'CNBC Markets',           url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html',                  category: 'General'       },
+    'cnbc':           { label: 'CNBC Markets',           url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html',                  category: 'General',
+                        fallbacks: ['https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114', googleNewsFeed('site:cnbc.com markets when:1d')] },
     'bbc':            { label: 'BBC Business',           url: 'https://feeds.bbci.co.uk/news/business/rss.xml',                        category: 'General'       },
     'marketwatch':    { label: 'MarketWatch',            url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories',             category: 'General'       },
     'zerohedge':      { label: 'Zero Hedge',             url: 'https://cms.zerohedge.com/fullrss2.xml',                                category: 'General'       },
@@ -1012,16 +1019,37 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
     'bbc_ar':         { label: 'BBC عربي — اقتصاد',     url: 'https://feeds.bbci.co.uk/arabic/business/rss.xml',                      category: 'Arabic'        },
     'rt_ar':          { label: 'RT عربي — اقتصاد',      url: 'https://arabic.rt.com/rss/business/',                                   category: 'Arabic'        },
     'forexlive':      { label: 'ForexLive',              url: 'https://www.forexlive.com/feed/',                                       category: 'Forex News'    },
-    'fxstreet':       { label: 'FXStreet',               url: 'https://www.fxstreet.com/rss/news',                                    category: 'Forex News'    },
+    'fxstreet':       { label: 'FXStreet',               url: 'https://www.fxstreet.com/rss/news',                                    category: 'Forex News',
+                        fallbacks: [googleNewsFeed('site:fxstreet.com when:1d')] },
     'investing_fx':   { label: 'Investing.com Forex',    url: 'https://www.investing.com/rss/news_1.rss',                             category: 'Forex News'    },
     'nasdaq_news':    { label: 'Nasdaq Markets News',    url: 'https://www.nasdaq.com/feed/rssoutbound?category=Markets',              category: 'General'       },
     'fxempire':       { label: 'FX Empire',              url: 'https://www.fxempire.com/api/v1/en/articles/rss/forecasts',            category: 'Forex News'    },
   };
 
-  const fetchRSSFeed = async (sourceKey: string): Promise<{ title: string; content: string; url: string; date: string; source: string }[]> => {
+  type RSSItem = { title: string; content: string; url: string; date: string; source: string };
+
+  /** Fetch a source, trying its primary URL then each fallback until one returns items */
+  const fetchRSSFeed = async (sourceKey: string): Promise<RSSItem[]> => {
     const src = RSS_SOURCES[sourceKey];
     if (!src) throw new Error(`Unknown RSS source: ${sourceKey}`);
-    const response = await axios.get(src.url, {
+    const urls = [src.url, ...(src.fallbacks || [])];
+    const errors: string[] = [];
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const items = await fetchFeedURL(urls[i], src.label);
+        if (!items.length) throw new Error('No items');
+        if (i > 0) console.log(`[news/${sourceKey}] primary failed (${errors.join('; ')}), used fallback #${i}`);
+        return items;
+      } catch (e: any) {
+        errors.push(e?.response?.status ? `HTTP ${e.response.status}` : (e?.message || String(e)));
+      }
+    }
+    throw new Error(errors.join(' → '));
+  };
+
+  const fetchFeedURL = async (url: string, label: string): Promise<RSSItem[]> => {
+    const isGoogleNews = url.startsWith('https://news.google.com/');
+    const response = await axios.get(url, {
       timeout: 15000,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -1031,7 +1059,7 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
     });
     const body = String(response.data || '');
     if (!body.trim().startsWith('<') && !body.includes('<rss') && !body.includes('<feed')) {
-      throw new Error(`Non-XML response from ${src.label}`);
+      throw new Error('Non-XML response');
     }
     const parser = new XMLParser({ ignoreAttributes: false, textNodeName: '#text', processEntities: false });
     const result = parser.parse(body);
@@ -1043,7 +1071,9 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
       const link    = (typeof item.link === 'object' ? item.link?.['@_href'] || item.link?.['#text'] : item.link) || (typeof item.guid === 'object' ? item.guid?.['#text'] : item.guid) || '';
       const parsed  = parseFeedDate(item.pubDate || item.published || item.updated || item['dc:date']);
       const date    = (parsed || new Date()).toISOString();
-      return { title: cleanFeedText(title), content: cleanFeedText(content), url: String(link).trim(), date, source: src.label };
+      // Google News: "Headline - CNBC" → "Headline"; its description only repeats headline + publisher
+      const cleanTitle = isGoogleNews ? cleanFeedText(title).replace(/\s+-\s+[^-]+$/, '') : cleanFeedText(title);
+      return { title: cleanTitle, content: isGoogleNews ? '' : cleanFeedText(content), url: String(link).trim(), date, source: label };
     }).filter(i => i.title && i.url);
   };
 
