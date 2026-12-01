@@ -34,6 +34,53 @@ const __dirname = path.dirname(__filename);
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || '' });
 
+// ── Text/vision generation: Gemini first, OpenAI fallback ─────────────────────
+// Same call shape as ai.models.generateContent. If Gemini fails (invalid/expired key,
+// quota, outage) and OPENAI_API_KEY is set, the request is retried on OpenAI.
+const shortErr = (e: any): string => {
+  const m = String(e?.message || e);
+  try { const j = JSON.parse(m); return j?.error?.message || m; } catch { return m.slice(0, 300); }
+};
+
+function toOpenAIContent(contents: any, hint: string): any {
+  if (typeof contents === 'string') return contents + hint;
+  const parts: any[] = (Array.isArray(contents) ? contents : [contents]).flatMap((c: any) => c?.parts || [c]);
+  const out: any[] = parts.map((p: any) =>
+    p?.inlineData
+      ? { type: 'image_url', image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` } }
+      : { type: 'text', text: String(p?.text ?? p ?? '') });
+  if (hint) out.push({ type: 'text', text: hint });
+  return out;
+}
+
+async function generateText(params: { model: string; contents: any; config?: any }): Promise<{ text: string }> {
+  let geminiError: any;
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const r = await ai.models.generateContent(params);
+      return { text: r.text || '' };
+    } catch (e) { geminiError = e; }
+  } else {
+    geminiError = new Error('GEMINI_API_KEY not configured');
+  }
+  if (!process.env.OPENAI_API_KEY) throw new Error(`Gemini: ${shortErr(geminiError)}`);
+  console.warn('[AI] Gemini failed, falling back to OpenAI:', shortErr(geminiError));
+  const wantsJSON = params.config?.responseMimeType === 'application/json';
+  const hint = params.config?.responseSchema
+    ? `\n\nRespond with JSON only, matching this schema: ${JSON.stringify(params.config.responseSchema)}`
+    : wantsJSON ? '\n\nRespond with JSON only.' : '';
+  try {
+    const r = await openai.chat.completions.create({
+      model: process.env.OPENAI_TEXT_MODEL || 'gpt-4.1-mini',
+      messages: [{ role: 'user', content: toOpenAIContent(params.contents, hint) }],
+      ...(wantsJSON ? { response_format: { type: 'json_object' as const } } : {}),
+    });
+    return { text: r.choices[0]?.message?.content || '' };
+  } catch (e) {
+    throw new Error(`Gemini: ${shortErr(geminiError)} | OpenAI: ${shortErr(e)}`);
+  }
+}
+
 // Aspect ratio → OpenAI size mapping
 const OPENAI_SIZE_MAP: Record<string, '1024x1024' | '1536x1024' | '1024x1536'> = {
   '1:1':  '1024x1024',
@@ -96,6 +143,52 @@ function parseFeedDate(raw: unknown): Date | null {
 /** Date → 'YYYY-MM-DD HH:MM:SS' in UTC (explicit string so mysql2 never shifts timezones) */
 function toMySQLUTC(d: Date): string {
   return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+// ── HTML entity decoding for feed text ("Trump&#x2019;s" → "Trump’s") ──────────
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', copy: '©', reg: '®',
+  trade: '™', euro: '€', pound: '£', yen: '¥', cent: '¢', deg: '°', middot: '·', bull: '•',
+};
+function decodeEntities(input: string): string {
+  let out = input, prev = '';
+  // Loop handles double-encoded feeds ("&amp;#x2019;")
+  for (let i = 0; i < 3 && out !== prev; i++) {
+    prev = out;
+    out = out.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] === '#') {
+        const cp = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      }
+      return NAMED_ENTITIES[e.toLowerCase()] ?? m;
+    });
+  }
+  return out;
+}
+/** Decode entities, strip HTML tags, collapse whitespace */
+function cleanFeedText(raw: unknown): string {
+  const s = decodeEntities(String(raw ?? '')).replace(/<[^>]*>/g, ' ');
+  return decodeEntities(s).replace(/\s+/g, ' ').trim();
+}
+
+/** One-time (idempotent) cleanup of HTML entities stored by older versions of the fetcher */
+async function cleanupNewsEntities() {
+  try {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT id, headline, article_body FROM news WHERE headline REGEXP '&(#[0-9xX]|[a-zA-Z]+;)' OR article_body REGEXP '&(#[0-9xX]|[a-zA-Z]+;)'"
+    );
+    let n = 0;
+    for (const r of rows) {
+      const h = cleanFeedText(r.headline), b = cleanFeedText(r.article_body);
+      if (h === r.headline && b === r.article_body) continue;
+      await pool.query('UPDATE news SET headline = ?, article_body = ? WHERE id = ?', [h.slice(0, 1000), b, r.id]);
+      n++;
+    }
+    if (n) console.log(`🧹 Decoded HTML entities in ${n} news rows`);
+  } catch (e: any) {
+    console.error('[cleanupNewsEntities]', e.message);
+  }
 }
 
 /** One-time (idempotent) backfill of news.published_at for rows created before the column existed */
@@ -339,6 +432,7 @@ async function startServer() {
   await initSchema();
   await bootstrapSuperAdmin();
   await backfillNewsPublishedAt();
+  await cleanupNewsEntities();
 
   const app = express();
   const PORT = 3000;
@@ -705,7 +799,7 @@ async function startServer() {
       const { content } = req.body;
       if (!content) return res.status(400).json({ error: 'Missing content' });
       const prompt = `Analyze the following financial news content for safety. Flag content that is: 1. Prohibited financial advice (guaranteeing returns). 2. Hate speech or harassment. 3. Misleading or false market manipulation. 4. Explicit or inappropriate content.\n\nContent: ${content}\n\nReturn JSON: { "safe": boolean, "reason": string | null }`;
-      const response = await ai.models.generateContent({
+      const response = await generateText({
         model: 'gemini-2.5-flash', contents: prompt,
         config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT, properties: { safe: { type: Type.BOOLEAN }, reason: { type: Type.STRING, nullable: true } }, required: ['safe'] } }
       });
@@ -715,24 +809,28 @@ async function startServer() {
 
   app.post('/api/ai/rewrite', checkAuth, async (req: any, res: any) => {
     try {
-      const { articleTitle, articleContent } = req.body;
-      if (!articleTitle || !articleContent) return res.status(400).json({ error: 'Missing fields' });
+      const { articleTitle } = req.body;
+      // Some feeds (ECB, Investing.com, Yahoo) ship headline-only items — fall back to the headline
+      const articleContent = (req.body.articleContent || '').trim() || articleTitle;
+      if (!articleTitle) return res.status(400).json({ error: 'Missing headline' });
       const OPENING_HOOKS = ['Here\'s what\'s moving markets today —','Traders are watching closely as...','Market alert:','The numbers are in —','What every Forex trader needs to know right now:','A key development just hit the tape —','Eyes on the market:','Breaking through resistance —'];
       const CLOSING_HOOKS = ['Here\'s why it matters for Forex traders.','Watch this space — the move could accelerate into the next session.','Analysts say the impact will be felt across multiple currency pairs.','Positioning ahead of tomorrow\'s session will be critical.','This is the data point markets have been waiting for.','The ripple effects are already being priced in.'];
       const prompt = `You are a Senior Forex Editor for IST Markets. Transform the following news into a polished editorial story for Instagram in both English and Arabic.\n\nOriginal Headline: ${articleTitle}\nOriginal Body: ${articleContent}\n\nSTRICT GUIDELINES:\n1. Tone: Professional, engaging, and authoritative.\n2. Length: 3 to 5 sentences per version.\n3. Audience: Forex and Commodity traders.\n4. NO guaranteed return claims or financial advice.\n5. NO political bias.\n6. Light CTA at the end.\n\nENGLISH STRUCTURE:\n- Opening Hook: Select one from: ${OPENING_HOOKS.join(' | ')}\n- Core News Body: Concise summary of the event.\n- Market Context: Why it matters for traders.\n- Closing Hook: Select one from: ${CLOSING_HOOKS.join(' | ')}\n\nARABIC STYLE:\n- Not a literal translation.\n- Use natural Arabic financial media style.\n- Preserve numbers and asset notation in standard format.\n- Full RTL compatibility.\n\nOUTPUT FORMAT (JSON ONLY):\n{\n  "en": { "headline": "...", "caption": "...", "hashtags": ["...", "..."] },\n  "ar": { "headline": "...", "caption": "...", "hashtags": ["...", "..."] }\n}`;
       const storySchema = { type: Type.OBJECT, properties: { en: { type: Type.OBJECT, properties: { headline: { type: Type.STRING }, caption: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['headline','caption','hashtags'] }, ar: { type: Type.OBJECT, properties: { headline: { type: Type.STRING }, caption: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['headline','caption','hashtags'] } }, required: ['en','ar'] };
-      const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: storySchema } });
+      const response = await generateText({ model: 'gemini-2.5-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: storySchema } });
       res.json(JSON.parse(response.text || '{}'));
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
   app.post('/api/ai/generate-hook', checkAuth, async (req: any, res: any) => {
     try {
-      const { articleTitle, articleContent } = req.body;
-      if (!articleTitle || !articleContent) return res.status(400).json({ error: 'Missing fields' });
+      const { articleTitle } = req.body;
+      // Some feeds (ECB, Investing.com, Yahoo) ship headline-only items — fall back to the headline
+      const articleContent = (req.body.articleContent || '').trim() || articleTitle;
+      if (!articleTitle) return res.status(400).json({ error: 'Missing headline' });
       const prompt = `You are a viral financial markets content writer specializing in hook-based social media posts that drive massive engagement.\n\nArticle Title: ${articleTitle}\nArticle Content: ${articleContent}\n\nWrite TWO viral hook-based social media posts — one in English and one in Arabic.\n\nUse ONE of these psychological hook frameworks per post:\n- FOMO Hook: "Everyone is talking about X but nobody is telling you Y..."\n- Curiosity Gap: "The reason [thing] happened will shock you..."\n- Authority Hook: "After analyzing 1000+ trades, here's what actually moves markets..."\n- Pattern Recognition: "Every time X happens, Y follows within Z days..."\n- Contrarian Hook: "While everyone is [doing X], smart money is quietly doing Y..."\n- Educational Value: "3 things your broker won't tell you about [topic]..."\n\nRules:\n- English post: Max 2200 chars. Start with the hook. Use line breaks for readability. 3-5 relevant hashtags.\n- Arabic post: Max 2200 chars. Translate naturally with the same hook energy. 3-5 Arabic hashtags.\n- Headline: Short punchy hook title (max 15 words).\n- DO NOT use generic financial news language. Make it feel personal, urgent, and exciting.`;
       const storySchema = { type: Type.OBJECT, properties: { en: { type: Type.OBJECT, properties: { headline: { type: Type.STRING }, caption: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['headline','caption','hashtags'] }, ar: { type: Type.OBJECT, properties: { headline: { type: Type.STRING }, caption: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['headline','caption','hashtags'] } }, required: ['en','ar'] };
-      const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: storySchema } });
+      const response = await generateText({ model: 'gemini-2.5-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: storySchema } });
       res.json(JSON.parse(response.text || '{}'));
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
@@ -744,7 +842,7 @@ async function startServer() {
       const extractPrompt = `From this financial news headline and caption, extract the following in JSON:\n1. "subjectName": The main financial asset in UPPERCASE (e.g., GOLD, BTC, OIL, EUR, AAPL, S&P500).\n2. "mainElement": A physical 3D object representing this asset.\n3. "sentiment": One of "bullish", "bearish", or "neutral".\n\nHeadline: ${headline}\nCaption: ${caption}\n\nReturn ONLY valid JSON. Example: {"subjectName":"GOLD","mainElement":"shiny gold bars","sentiment":"bullish"}`;
       let subjectName = 'MARKETS', mainElement = 'gold coins and a rising arrow chart', sentiment = 'neutral';
       try {
-        const extractRes = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: extractPrompt });
+        const extractRes = await generateText({ model: 'gemini-2.5-flash', contents: extractPrompt });
         const match = (extractRes.text || '').match(/\{[\s\S]*?\}/);
         if (match) { const d = JSON.parse(match[0]); if (d.subjectName) subjectName = String(d.subjectName).toUpperCase(); if (d.mainElement) mainElement = String(d.mainElement); if (d.sentiment) sentiment = String(d.sentiment); }
       } catch { /* fallback */ }
@@ -883,7 +981,7 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
       if (!headline || !caption) return res.status(400).json({ error: 'Missing fields' });
       const prompt = `Convert the following news article into a social media caption package for Instagram.\n\nHeadline: ${headline}\nEditorial Caption: ${caption}\n\nRequirements:\n1. Opening Hook: A punchy, attention-grabbing first line.\n2. Article Summary: A concise 2-3 sentence summary of the key news.\n3. CTA: A clear call to action.\n4. Hashtags: 5-7 relevant hashtags.\n\nProvide output in both English and natural, professional Arabic.\n\nOUTPUT FORMAT (JSON ONLY):\n{\n  "en": { "hook": "...", "summary": "...", "cta": "...", "hashtags": ["..."] },\n  "ar": { "hook": "...", "summary": "...", "cta": "...", "hashtags": ["..."] }\n}`;
       const socialSchema = { type: Type.OBJECT, properties: { en: { type: Type.OBJECT, properties: { hook: { type: Type.STRING }, summary: { type: Type.STRING }, cta: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['hook','summary','cta','hashtags'] }, ar: { type: Type.OBJECT, properties: { hook: { type: Type.STRING }, summary: { type: Type.STRING }, cta: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['hook','summary','cta','hashtags'] } }, required: ['en','ar'] };
-      const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: socialSchema } });
+      const response = await generateText({ model: 'gemini-2.5-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: socialSchema } });
       res.json(JSON.parse(response.text || '{}'));
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
@@ -940,7 +1038,7 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
       const link    = (typeof item.link === 'object' ? item.link?.['@_href'] || item.link?.['#text'] : item.link) || (typeof item.guid === 'object' ? item.guid?.['#text'] : item.guid) || '';
       const parsed  = parseFeedDate(item.pubDate || item.published || item.updated || item['dc:date']);
       const date    = (parsed || new Date()).toISOString();
-      return { title: String(title).trim(), content: String(content).replace(/<[^>]*>/g, ' ').trim(), url: String(link).trim(), date, source: src.label };
+      return { title: cleanFeedText(title), content: cleanFeedText(content), url: String(link).trim(), date, source: src.label };
     }).filter(i => i.title && i.url);
   };
 
@@ -1018,8 +1116,8 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
     });
     const rawNews = Array.isArray(fmpResponse.data) ? fmpResponse.data : (fmpResponse.data.content || []);
     return rawNews.map((a: any) => ({
-      title:   String(a.title || 'No Title').trim(),
-      content: String(a.content || a.body || '').replace(/<[^>]*>/g, ' ').trim(),
+      title:   cleanFeedText(a.title || 'No Title'),
+      content: cleanFeedText(a.content || a.body || ''),
       url:     String(a.link || a.url || '').trim(),
       date:    (parseFeedDate(a.date || a.publishedDate) || new Date()).toISOString(),
       source:  a.site || a.source || 'FMP',
@@ -1482,7 +1580,7 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
 
 إذا لم تتمكن من تحديد قيمة معينة، استخدم 0 للأرقام واختر أقرب قيمة منطقية للنصوص.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateText({
         model: 'gemini-2.5-flash',
         contents: [{
           parts: [
@@ -1716,7 +1814,7 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
 استخرج أيضاً التاريخ الأكثر ظهوراً في الصورة بصيغة YYYY-MM-DD.
 استخرج جميع الأحداث المرئية بدون استثناء، بما في ذلك الأحداث منخفضة التأثير.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateText({
         model: 'gemini-2.5-flash',
         contents: [{ parts: [
           { inlineData: { mimeType, data: base64Data } },
@@ -1782,7 +1880,7 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
 
 استخرج جميع الصفقات المرئية. إذا لم تتمكن من قراءة قيمة، استخدم 0. أعطِ مستوى الثقة: high إذا كانت البيانات واضحة، medium إذا كانت بعضها غير واضح، low إذا كانت الصورة منخفضة الجودة.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateText({
         model: 'gemini-2.5-flash',
         contents: [{ parts: [
           { inlineData: { mimeType, data: base64Data } },

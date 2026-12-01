@@ -190,7 +190,7 @@ export default function Editor() {
     try {
       // 1. Safety Check (only on full rewrite)
       if (target === 'all') {
-        const safety = await checkSafety(originalArticle.article_body);
+        const safety = await checkSafety(originalArticle.article_body?.trim() || originalArticle.headline);
         if (!safety.safe) {
           setSafetyError(safety.reason || "Content flagged by safety filter.");
           setGenerating(false);
@@ -214,9 +214,9 @@ export default function Editor() {
       }
 
       saveVersion(content.en, content.ar);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Rewrite failed", error);
-      setRewriteError("AI Rewrite service is currently unavailable. You can manually edit the content below or try again.");
+      setRewriteError(`AI Rewrite failed: ${error?.message || "service unavailable"}. You can manually edit the content below or try again.`);
     } finally {
       setGenerating(false);
     }
