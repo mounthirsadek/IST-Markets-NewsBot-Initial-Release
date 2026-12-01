@@ -41,12 +41,24 @@ const RSS_SOURCES_UI = [
   { key: 'rt_ar',          label: 'RT عربي — اقتصاد',            category: 'Arabic'        },
   { key: 'forexlive',      label: 'ForexLive',                    category: 'Forex News'    },
   { key: 'fxstreet',       label: 'FXStreet',                     category: 'Forex News'    },
-  { key: 'dailyfx',        label: 'DailyFX',                      category: 'Forex News'    },
+  { key: 'investing_fx',   label: 'Investing.com Forex',          category: 'Forex News'    },
   { key: 'nasdaq_news',    label: 'Nasdaq Markets News',           category: 'General'       },
   { key: 'fxempire',       label: 'FX Empire',                    category: 'Forex News'    },
 ];
 
 const SOURCE_CATEGORIES = ['General', 'Forex News', 'Energy', 'Crypto', 'Central Banks', 'Arabic'];
+
+/** YYYY-MM-DD for a feed date string, '' if unparseable (avoids toISOString() throwing) */
+const safeDay = (s: string): string => {
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+};
+
+interface NewsStatus {
+  autoFetch: { running: boolean; lastRunAt: string | null; intervalMinutes: number };
+  newestArticle: string | null;
+  totalArticles: number;
+}
 
 export default function NewsFeed() {
   const { t } = useLang();
@@ -76,6 +88,9 @@ export default function NewsFeed() {
 
   const { user } = useAuthStore();
 
+  const [fetchInfo, setFetchInfo] = useState<string | null>(null);
+  const [newsStatus, setNewsStatus] = useState<NewsStatus | null>(null);
+
   const loadArticles = async () => {
     try {
       const res = await fetchWithAuth('/api/news/articles');
@@ -83,6 +98,8 @@ export default function NewsFeed() {
         const docs = await res.json();
         setArticles(Array.isArray(docs) ? docs : []);
       }
+      const st = await fetchWithAuth('/api/news/status');
+      if (st.ok) setNewsStatus(await st.json());
     } catch (e) {
       console.error('News fetch error:', e);
     } finally {
@@ -101,6 +118,7 @@ export default function NewsFeed() {
   const handleFetch = async () => {
     setFetching(true);
     setFetchError(null);
+    setFetchInfo(null);
     try {
       const endpoint = selectedSource === 'fmp'
         ? '/api/news/fetch'
@@ -111,7 +129,8 @@ export default function NewsFeed() {
         throw new Error(err.error || "News source currently unavailable.");
       }
       const data = await res.json();
-      console.log("Fetch result:", data);
+      setFetchInfo(`${data.inserted ?? data.approved ?? 0} ${t('new articles')} (${data.total ?? 0} ${t('checked')})`);
+      await loadArticles();
     } catch (error: any) {
       console.error("Fetch failed", error);
       setFetchError(error.message || "Failed to fetch news. Please try again later.");
@@ -123,6 +142,7 @@ export default function NewsFeed() {
   const handleFetchAll = async () => {
     setFetchingAll(true);
     setFetchError(null);
+    setFetchInfo(null);
     const allSourcesToFetch = RSS_SOURCES_UI; // includes fmp + all rss
     const total = allSourcesToFetch.length;
     let totalApproved = 0;
@@ -138,7 +158,7 @@ export default function NewsFeed() {
         const res = await fetchWithAuth(endpoint);
         if (res.ok) {
           const data = await res.json();
-          totalApproved += data.approved || 0;
+          totalApproved += data.inserted ?? data.approved ?? 0;
         } else {
           const err = await res.json().catch(() => ({}));
           errors.push(`${src.label}: ${err.error || 'unavailable'}`);
@@ -150,9 +170,11 @@ export default function NewsFeed() {
 
     setFetchAllProgress(null);
     setFetchingAll(false);
-    if (errors.length > 0 && totalApproved === 0) {
-      setFetchError(`Some sources failed: ${errors.slice(0, 3).join(' | ')}${errors.length > 3 ? ' ...' : ''}`);
+    setFetchInfo(`${totalApproved} ${t('new articles')} — ${total - errors.length}/${total} ${t('sources OK')}`);
+    if (errors.length > 0) {
+      setFetchError(`${t('Some sources failed')}: ${errors.slice(0, 3).join(' | ')}${errors.length > 3 ? ` (+${errors.length - 3})` : ''}`);
     }
+    await loadArticles();
   };
 
   const toggleSelect = (id: string) => {
@@ -225,7 +247,7 @@ export default function NewsFeed() {
     // Date filter — compare YYYY-MM-DD portion
     if (filterDate) {
       const articleDay = a.published_at_source
-        ? new Date(a.published_at_source).toISOString().slice(0, 10)
+        ? safeDay(a.published_at_source)
         : '';
       if (articleDay !== filterDate) return false;
     }
@@ -255,7 +277,7 @@ export default function NewsFeed() {
       if (a.status === 'rejected') return false;
       if (!filterDate) return true;
       const day = a.published_at_source
-        ? new Date(a.published_at_source).toISOString().slice(0, 10) : '';
+        ? safeDay(a.published_at_source) : '';
       return day === filterDate;
     }), [articles, filterDate]);
 
@@ -326,6 +348,27 @@ export default function NewsFeed() {
           </button>
         </div>
       </header>
+
+      {/* ── Auto-fetch status + last fetch result ─────────────────── */}
+      {(newsStatus || fetchInfo) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/40">
+          {newsStatus && (
+            <span className="flex items-center gap-1.5">
+              <span className={`w-1.5 h-1.5 rounded-full ${newsStatus.autoFetch.intervalMinutes > 0 ? 'bg-green-400' : 'bg-white/20'}`} />
+              {newsStatus.autoFetch.intervalMinutes > 0
+                ? `${t('Auto-fetch every')} ${newsStatus.autoFetch.intervalMinutes} ${t('min')}`
+                : t('Auto-fetch disabled')}
+              {newsStatus.autoFetch.lastRunAt && ` · ${t('last run')} ${new Date(newsStatus.autoFetch.lastRunAt).toLocaleTimeString()}`}
+              {newsStatus.autoFetch.running && ` · ${t('Fetching...')}`}
+            </span>
+          )}
+          {fetchInfo && (
+            <span className="flex items-center gap-1.5 text-green-400">
+              <CheckCircle2 size={12} /> {fetchInfo}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* ── Fetch All Progress Bar ─────────────────────────────────── */}
       {fetchingAll && fetchAllProgress && (
