@@ -90,6 +90,45 @@ const OPENAI_SIZE_MAP: Record<string, '1024x1024' | '1536x1024' | '1024x1536'> =
   '9:16': '1024x1536',
 };
 
+// ── Image generation: preferred provider first, the other as fallback ─────────
+// Returns a data:image/png;base64 URL. Throws with both providers' errors if both fail.
+async function generateImageWithFallback(opts: {
+  prompt: string; aspectRatio: string; preferred: 'gemini' | 'openai'; geminiModel: string;
+}): Promise<string> {
+  const VALID_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+  const ratio = VALID_RATIOS.includes(opts.aspectRatio) ? opts.aspectRatio : '1:1';
+
+  const viaGemini = async () => {
+    if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not configured');
+    const r = await ai.models.generateImages({ model: opts.geminiModel, prompt: opts.prompt, config: { numberOfImages: 1, aspectRatio: ratio } });
+    const bytes = r.generatedImages?.[0]?.image?.imageBytes;
+    if (!bytes) throw new Error('No image returned (prompt may have been filtered)');
+    return `data:image/png;base64,${bytes}`;
+  };
+  const viaOpenAI = async () => {
+    if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY not configured');
+    const r = await openai.images.generate({ model: 'gpt-image-2', prompt: opts.prompt, n: 1, size: OPENAI_SIZE_MAP[ratio] ?? '1024x1024' } as any);
+    const b64 = (r.data as any)?.[0]?.b64_json;
+    if (!b64) throw new Error('No image returned');
+    return `data:image/png;base64,${b64}`;
+  };
+
+  const order = opts.preferred === 'gemini'
+    ? [['Gemini Imagen', viaGemini], ['GPT Image 2', viaOpenAI]] as const
+    : [['GPT Image 2', viaOpenAI], ['Gemini Imagen', viaGemini]] as const;
+  const errors: string[] = [];
+  for (const [name, fn] of order) {
+    try {
+      const img = await fn();
+      if (errors.length) console.warn(`[AI image] fell back to ${name} after: ${errors.join(' | ')}`);
+      return img;
+    } catch (e) {
+      errors.push(`${name}: ${shortErr(e)}`);
+    }
+  }
+  throw new Error(errors.join(' | '));
+}
+
 // ── MySQL Connection Pool ─────────────────────────────────────────────────────
 const pool = mysql.createPool({
   host:     process.env.MYSQL_HOST || '147.93.27.94',
@@ -857,28 +896,13 @@ async function startServer() {
     try {
       const { brief, aspectRatio = '1:1', provider = 'gemini' } = req.body;
       if (!brief) return res.status(400).json({ error: 'Missing brief' });
-      const VALID_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
-      const ratio = VALID_RATIOS.includes(aspectRatio) ? aspectRatio : '1:1';
-
-      if (provider === 'openai') {
-        if (!process.env.OPENAI_API_KEY) return res.status(400).json({ error: 'OPENAI_API_KEY not configured' });
-        const size = OPENAI_SIZE_MAP[ratio] ?? '1024x1024';
-        const response = await openai.images.generate({
-          model: 'gpt-image-2',
-          prompt: brief,
-          n: 1,
-          size,
-        });
-        const b64 = response.data?.[0]?.b64_json;
-        if (!b64) throw new Error('No image returned from OpenAI');
-        res.json({ imageData: `data:image/png;base64,${b64}` });
-      } else {
-        // Default: Google Imagen
-        const response = await ai.models.generateImages({ model: 'imagen-4.0-fast-generate-001', prompt: brief, config: { numberOfImages: 1, aspectRatio: ratio } });
-        const imageBytes = response.generatedImages?.[0]?.image?.imageBytes;
-        if (!imageBytes) throw new Error('Failed to generate image');
-        res.json({ imageData: `data:image/png;base64,${imageBytes}` });
-      }
+      // Selected provider first, the other one as fallback
+      const imageData = await generateImageWithFallback({
+        prompt: brief, aspectRatio,
+        preferred: provider === 'openai' ? 'openai' : 'gemini',
+        geminiModel: 'imagen-4.0-fast-generate-001',
+      });
+      res.json({ imageData });
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
@@ -944,31 +968,12 @@ STYLE: Clean, high-contrast, editorial. Professional. No clutter. White space us
 
       let imageData: string;
 
-      if (model === 'gemini') {
-        // ── Google Gemini Imagen ──────────────────────────────────────────────
-        const VALID_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
-        const ratio = VALID_RATIOS.includes(aspectRatio) ? aspectRatio : '1:1';
-        const geminiRes = await ai.models.generateImages({
-          model: 'imagen-4.0-generate-001',
-          prompt: brandPrompt,
-          config: { numberOfImages: 1, aspectRatio: ratio },
-        });
-        const imageBytes = geminiRes.generatedImages?.[0]?.image?.imageBytes;
-        if (!imageBytes) throw new Error('No image returned from Gemini');
-        imageData = `data:image/png;base64,${imageBytes}`;
-      } else {
-        // ── OpenAI GPT Image 2 (default) ─────────────────────────────────────
-        if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY not configured');
-        const openaiRes = await openai.images.generate({
-          model: 'gpt-image-2',
-          prompt: brandPrompt,
-          n: 1,
-          size,
-        } as any);
-        const b64 = (openaiRes.data as any)?.[0]?.b64_json;
-        if (!b64) throw new Error('No image returned from OpenAI');
-        imageData = `data:image/png;base64,${b64}`;
-      }
+      // Selected provider first, the other one as fallback
+      imageData = await generateImageWithFallback({
+        prompt: brandPrompt, aspectRatio,
+        preferred: model === 'gemini' ? 'gemini' : 'openai',
+        geminiModel: 'imagen-4.0-generate-001',
+      });
 
       await logAction(req.user.id, 'GENERATE_AI_CARD', 'story', null, `Brand: ${brandId}, Lang: ${language}, Model: ${model}`);
       res.json({ imageData });
