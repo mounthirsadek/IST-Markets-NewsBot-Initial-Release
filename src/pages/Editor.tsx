@@ -238,9 +238,9 @@ export default function Editor() {
       const colors = await extractDominantColors(url);
       setExtractedColors(colors);
       setSelectedExtractedColor('');
-    } catch (error) {
+    } catch (error: any) {
       console.error("Image generation failed", error);
-      setImageError("Visual generation failed. You can try again or use a fallback image.");
+      setImageError(`Visual generation failed: ${error?.message || 'unknown error'}`);
     } finally {
       setImageGenerating(false);
     }
